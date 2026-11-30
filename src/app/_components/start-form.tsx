@@ -1,35 +1,39 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { startPomAction } from "@/app/actions";
-import { getSlotProgress, SECTOR_LABELS, SECTORS, type PomSession, type ScheduleSlot, type Sector } from "@/lib/pom";
+import { formatGoal, getSlotProgress, type Foco, type PomSession, type ScheduleSlot, type Sector } from "@/lib/pom";
 import { unlockAudio } from "./alarm";
-import { SECTOR_SHORT } from "./charts";
+import { FOCO_VAR } from "./foco-style";
 
 type PomLite = Pick<PomSession, "sector" | "started_at" | "ends_at" | "discarded_at" | "interrupted_at">;
-
-const COLOR: Record<Sector, string> = {
-  estudio: "var(--sector-estudio)",
-  personal: "var(--sector-personal)",
-  dbp: "var(--sector-dbp)",
-};
 
 const R = 45;
 const C = 2 * Math.PI * R;
 
 /**
- * Pantalla Foco en reposo: un anillo grande con el avance del foco del día actual,
- * el sector sugerido y un solo botón. El objetivo es obligatorio (PER-83); el
- * sector se sugiere según la hora (PER-90, PER-93) y se puede cambiar (PER-91).
+ * Pantalla Foco en reposo: un anillo grande con el avance del día del foco
+ * elegido, tus focos en chips y un solo botón. El objetivo es obligatorio
+ * (PER-83). El foco se preselecciona con la sugerencia del horario (si hay) o
+ * con el último usado (PER-156), y siempre se puede cambiar.
  */
 export function StartForm({
+  focos,
+  lastFocoId,
+  todayMinutes,
   schedule,
   todaysPoms,
   showHints,
   serverNow,
   pomMinutes,
 }: {
+  /** Focos activos, en orden. */
+  focos: Foco[];
+  lastFocoId: Sector | null;
+  /** Minutos completados hoy por foco. */
+  todayMinutes: Record<Sector, number>;
   schedule: ScheduleSlot[];
   todaysPoms: PomLite[];
   showHints: boolean;
@@ -38,12 +42,15 @@ export function StartForm({
 }) {
   const [now, setNow] = useState(serverNow);
   const progress = getSlotProgress(schedule, todaysPoms, new Date(now), showHints);
-  const suggested = progress?.slot.sector ?? null;
+  const isActive = (id: Sector | null | undefined): id is Sector => !!id && focos.some((f) => f.id === id);
+  const suggested = isActive(progress?.slot.sector) ? progress!.slot.sector : null;
+  const fallback = isActive(lastFocoId) ? lastFocoId : (focos[0]?.id ?? null);
 
   const [objective, setObjective] = useState("");
   // null = seguir la sugerencia; un valor = el usuario eligió a mano.
   const [picked, setPicked] = useState<Sector | null>(null);
-  const sector = picked ?? suggested;
+  const sector = (isActive(picked) ? picked : null) ?? suggested ?? fallback;
+  const foco = focos.find((f) => f.id === sector) ?? null;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const ready = objective.trim().length > 0 && sector !== null && !pending;
@@ -53,10 +60,11 @@ export function StartForm({
     return () => clearInterval(id);
   }, []);
 
-  const done = progress ? progress.blockNumber - 1 : 0;
-  const total = progress?.total ?? 0;
-  const ratio = total ? Math.min(1, done / total) : 0;
-  const ringColor = sector ? COLOR[sector] : "var(--line)";
+  const goal = foco?.daily_goal_minutes ?? 0;
+  const done = sector ? (todayMinutes[sector] ?? 0) : 0;
+  const ratio = goal ? Math.min(1, done / goal) : 0;
+  const ringColor = foco ? FOCO_VAR[foco.color] : "var(--line)";
+  const inSlot = progress && progress.slot.sector === sector;
 
   return (
     <form
@@ -77,23 +85,20 @@ export function StartForm({
     >
       {/* Ahora */}
       <div className="flex animate-fade-up flex-col items-center gap-1 text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted">Ahora</p>
-        <p className="font-display text-3xl font-bold leading-none">
-          {progress ? SECTOR_LABELS[progress.slot.sector!] : "Sin foco del día ahora"}
-        </p>
-        {progress && (
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted">{suggested ? "Ahora te toca" : "Foco"}</p>
+        <p className="font-display text-3xl font-bold leading-none">{foco?.name ?? "Creá tu primer foco"}</p>
+        {inSlot && progress.total ? (
           <p className="text-sm font-semibold text-muted">
-            Bloque {progress.blockNumber}
-            {total ? ` de ${total}` : ""}
-            {total && progress.blockNumber > total ? " · extra" : ""}
+            Bloque {progress.blockNumber} de {progress.total}
+            {progress.blockNumber > progress.total ? " · extra" : ""}
           </p>
-        )}
+        ) : null}
       </div>
 
-      {/* Anillo */}
+      {/* Anillo: avance del día del foco elegido contra su meta */}
       <div className="relative mx-auto aspect-square w-[min(64vw,15rem)] animate-fade-up [animation-delay:80ms]">
         <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
-          <circle cx="50" cy="50" r={R} fill="none" stroke={ringColor} strokeOpacity={sector ? 0.18 : 1} strokeWidth="5" />
+          <circle cx="50" cy="50" r={R} fill="none" stroke={ringColor} strokeOpacity={foco ? 0.18 : 1} strokeWidth="5" />
           <circle
             cx="50"
             cy="50"
@@ -112,43 +117,49 @@ export function StartForm({
           <span className="font-display text-7xl font-bold leading-none tabular-nums tracking-tight">
             {String(pomMinutes).padStart(2, "0")}:00
           </span>
-          <span className="mt-1 text-xs font-semibold text-muted">
-            {total ? `${done} de ${total} en este foco` : "minutos de foco"}
+          <span className="mt-1 px-6 text-center text-xs font-semibold text-muted">
+            {goal ? `${formatGoal(done)} de ${formatGoal(goal)} hoy` : "minutos de foco"}
           </span>
         </div>
       </div>
 
-      {progress?.hint && (
+      {inSlot && progress.hint && (
         <p className="-mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-accent-strong">
           <Sparkles className="size-4" /> {progress.hint}
         </p>
       )}
 
       <div className="mt-auto flex animate-fade-up flex-col gap-3 [animation-delay:160ms]">
-        {/* Sector: control segmentado */}
-        <div role="radiogroup" aria-label="Sector" className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2 p-1">
-          {SECTORS.map((s) => {
-            const on = sector === s;
-            return (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setPicked(s)}
-                className={`press relative flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold ${
-                  on ? "bg-surface text-foreground shadow-sm" : "text-muted"
-                }`}
-              >
-                <span aria-hidden className="size-2 rounded-full" style={{ background: COLOR[s] }} />
-                {SECTOR_SHORT[s]}
-                {s === suggested && !on && (
-                  <span className="absolute right-1.5 top-1 size-1.5 rounded-full bg-primary" aria-label="sugerido" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {/* Focos: chips con su color */}
+        {focos.length ? (
+          <div role="radiogroup" aria-label="Foco" className="flex flex-wrap justify-center gap-2">
+            {focos.map((f) => {
+              const on = sector === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setPicked(f.id)}
+                  className={`press relative flex max-w-full items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-bold ${
+                    on ? "border-transparent bg-foreground text-background" : "border-line bg-surface text-foreground"
+                  }`}
+                >
+                  <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: FOCO_VAR[f.color] }} />
+                  <span className="truncate">{f.name}</span>
+                  {f.id === suggested && !on && (
+                    <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary" aria-label="sugerido" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <Link href="/focos" className="text-center text-sm font-bold text-primary">
+            Creá tu primer foco para empezar
+          </Link>
+        )}
 
         <label className="sr-only" htmlFor="objective">
           Objetivo del bloque

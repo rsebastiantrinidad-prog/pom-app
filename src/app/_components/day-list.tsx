@@ -1,16 +1,10 @@
 import { CheckCircle2, CircleDot, PauseCircle } from "lucide-react";
-import { formatLocalTime, getPomStatus, getWorkedMinutes, type PomSession, type Sector } from "@/lib/pom";
-import { SECTOR_SHORT } from "./charts";
+import { focoById, formatLocalTime, getPomStatus, getWorkedMinutes, type Foco, type PomSession } from "@/lib/pom";
+import { FocoDot } from "./foco-style";
 import { RatingInline } from "./rating";
 
-const COLOR: Record<Sector, string> = {
-  estudio: "var(--sector-estudio)",
-  personal: "var(--sector-personal)",
-  dbp: "var(--sector-dbp)",
-};
-
 /** PoM del día (PER-88), en una sola tarjeta con separadores. Los descartados no se muestran. */
-export function DayList({ poms, now }: { poms: PomSession[]; now: Date }) {
+export function DayList({ poms, now, focos }: { poms: PomSession[]; now: Date; focos: Foco[] }) {
   const visible = poms.filter((p) => getPomStatus(p, now) !== "discarded");
   const completed = visible.filter((p) => getPomStatus(p, now) === "completed");
   const interrupted = visible.length - completed.length - visible.filter((p) => getPomStatus(p, now) === "running").length;
@@ -37,13 +31,14 @@ export function DayList({ poms, now }: { poms: PomSession[]; now: Date }) {
             .reverse()
             .map((p) => {
               const status = getPomStatus(p, now);
+              const foco = focoById(focos, p.sector);
               return (
                 <li key={p.id} className="flex gap-3 px-4 py-3">
-                  <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: COLOR[p.sector] }} />
+                  <FocoDot foco={foco} className="mt-1.5 size-2.5" />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className="font-bold leading-snug">{p.objective}</p>
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                      {formatLocalTime(p.started_at)} · {SECTOR_SHORT[p.sector]}
+                      {formatLocalTime(p.started_at)} · {foco.name}
                       {status === "running" && (
                         <span className="flex items-center gap-1 text-accent-strong">
                           · <CircleDot className="size-3 animate-pulse" /> en curso

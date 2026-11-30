@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeGame, computeStreak, levelFromXp, sectorGoals, xpForLevel } from "./game";
-import { DEFAULT_SETTINGS } from "./defaults";
+import { computeGame, computeStreak, focoGoals, levelFromXp, xpForLevel } from "./game";
+import type { Foco } from "./focos";
 import type { PomSession } from "./types";
 
 const now = new Date("2026-11-25T15:00:00-03:00");
@@ -61,10 +61,22 @@ describe("racha flexible", () => {
 });
 
 describe("anillos, XP y logros", () => {
-  const goals = sectorGoals(DEFAULT_SETTINGS.schedule);
+  const foco = (id: string, goal: number | null, archived = false): Foco => ({
+    id,
+    name: id,
+    color: "violeta",
+    sort: 0,
+    daily_goal_minutes: goal,
+    archived_at: archived ? "2026-11-01T00:00:00.000Z" : null,
+  });
+  const focos = [foco("estudio", 80), foco("personal", 160), foco("dbp", 320), foco("viejo", 60, true), foco("libre", null)];
 
-  it("las metas salen del esquema horario", () => {
-    expect(goals).toEqual({ estudio: 2, personal: 4, dbp: 8 });
+  it("las metas salen de los focos activos que tienen meta", () => {
+    expect(focoGoals(focos)).toEqual([
+      { sector: "dbp", goal: 320 },
+      { sector: "estudio", goal: 80 },
+      { sector: "personal", goal: 160 },
+    ]);
   });
 
   it("calcula anillos de hoy, XP con bonus y logros", () => {
@@ -75,11 +87,12 @@ describe("anillos, XP y logros", () => {
       pom(today, "dbp", { interrupted_at: `${today}T13:10:00.000Z`, interruption_note: "x" }),
       pom("2026-11-24", "personal", { discarded_at: "2026-11-24T13:01:00.000Z" }),
     ];
-    const g = computeGame({ poms, sleeps: [], schedule: DEFAULT_SETTINGS.schedule, today, now });
+    const g = computeGame({ poms, sleeps: [], focos, today, now });
+    // Minutos completados hoy contra la meta diaria de cada foco (orden de los focos).
     expect(g.rings).toEqual([
-      { sector: "estudio", done: 2, goal: 2 },
-      { sector: "personal", done: 0, goal: 4 },
-      { sector: "dbp", done: 1, goal: 8 },
+      { sector: "dbp", done: 40, goal: 320 },
+      { sector: "estudio", done: 80, goal: 80 },
+      { sector: "personal", done: 0, goal: 160 },
     ]);
     expect(g.totalPoms).toBe(3);
     expect(g.level.xp).toBe(3 * 10 + 20); // 3 PoM + 1 anillo cerrado
@@ -95,7 +108,7 @@ describe("anillos, XP y logros", () => {
       { pom_day: "2026-11-24", started_at: "2026-11-25T04:00:00.000Z", ended_at: "2026-11-25T11:30:00.000Z" },
       { pom_day: "2026-11-23", started_at: "2026-11-24T04:00:00.000Z", ended_at: "2026-11-24T09:00:00.000Z" },
     ];
-    const g = computeGame({ poms: [], sleeps, schedule: [], today, now });
+    const g = computeGame({ poms: [], sleeps, focos: [], today, now });
     expect(g.achievements.find((x) => x.id === "buen-descanso")?.value).toBe(1);
   });
 });

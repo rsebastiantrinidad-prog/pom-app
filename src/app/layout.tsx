@@ -9,7 +9,7 @@ import { TabBar } from "./_components/tab-bar";
 
 export const metadata: Metadata = {
   title: "PoM",
-  description: "Bloques de foco de 40 minutos por sector · Driven By People",
+  description: "Bloques de foco para lo que más te importa · Driven By People",
   applicationName: "PoM",
   appleWebApp: { capable: true, title: "PoM", statusBarStyle: "default" },
 };

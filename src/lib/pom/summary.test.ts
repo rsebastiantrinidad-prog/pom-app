@@ -56,12 +56,14 @@ describe("resumen del día (PER-98)", () => {
   );
 
   it("cuenta completados por sector, sin descartados ni otros días", () => {
-    expect(s.completed).toEqual({ estudio: 0, personal: 1, dbp: 2 });
+    expect(s.completed).toEqual({ personal: 1, dbp: 2 });
+    expect(s.completedMinutes).toEqual({ personal: 40, dbp: 80 });
+    expect(s.completedMinutesTotal).toBe(120);
     expect(s.completedTotal).toBe(3);
   });
 
   it("cuenta interrumpidos por sector y guarda la observación", () => {
-    expect(s.interrupted).toEqual({ estudio: 1, personal: 0, dbp: 0 });
+    expect(s.interrupted).toEqual({ estudio: 1 });
     expect(s.interruptions[0]).toMatchObject({ sector: "estudio", note: "llamada" });
   });
 

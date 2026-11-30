@@ -4,8 +4,9 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Moon, Smartphone, Sunrise } from "lucide-react";
 import { dismissSummaryAction } from "@/app/actions";
-import { averageRating, formatDuration, SECTORS, type DaySummary, type PomDay } from "@/lib/pom";
-import { SECTOR_SHORT, SectorSwatch } from "./charts";
+import { averageRating, formatDuration, of, type DaySummary, type Foco, type PomDay } from "@/lib/pom";
+import { chartFocos } from "./charts";
+import { FocoSwatch } from "./foco-style";
 import { Sheet } from "./sheet";
 
 const stars = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}★`);
@@ -14,7 +15,7 @@ const stars = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}★`);
  * Resumen matinal (PER-99): la primera vez que se abre la app en un día PoM
  * nuevo, sube una hoja con cómo fue el anterior. Al cerrarla no vuelve ese día.
  */
-export function MorningSummary({ today, summary }: { today: PomDay; summary: DaySummary }) {
+export function MorningSummary({ today, summary, focos }: { today: PomDay; summary: DaySummary; focos: Foco[] }) {
   const [hidden, setHidden] = useState(false);
   const [, startTransition] = useTransition();
   if (hidden) return null;
@@ -27,6 +28,10 @@ export function MorningSummary({ today, summary }: { today: PomDay; summary: Day
   };
 
   const s = summary;
+  // Solo los focos con actividad ayer (los demás en 0 no aportan).
+  const used = chartFocos(focos, s.completed, s.interrupted).filter(
+    (f) => of(s.completed, f.id) > 0 || of(s.interrupted, f.id) > 0,
+  );
   return (
     <Sheet
       label="Resumen de ayer"
@@ -54,14 +59,15 @@ export function MorningSummary({ today, summary }: { today: PomDay; summary: Day
       </div>
 
       <ul className="flex flex-col divide-y divide-line">
-        {SECTORS.map((sec) => (
-          <li key={sec} className="flex items-center gap-2 py-2 text-sm">
-            <SectorSwatch sector={sec} className="size-3" />
-            <span className="flex-1 font-semibold">{SECTOR_SHORT[sec]}</span>
-            <span className="tabular-nums">
-              <b>{s.completed[sec]}</b> PoM
-              {s.interrupted[sec] > 0 && <span className="text-muted"> · {s.interrupted[sec]} interr.</span>}
-              <span className="text-muted"> · {stars(averageRating(s, sec))}</span>
+        {used.length === 0 && <li className="py-2 text-sm text-muted">Ayer no hubo bloques.</li>}
+        {used.map((f) => (
+          <li key={f.id} className="flex items-center gap-2 py-2 text-sm">
+            <FocoSwatch foco={f} className="size-3" />
+            <span className="min-w-0 flex-1 truncate font-semibold">{f.name}</span>
+            <span className="whitespace-nowrap tabular-nums">
+              <b>{formatDuration(of(s.completedMinutes, f.id))}</b>
+              {of(s.interrupted, f.id) > 0 && <span className="text-muted"> · {of(s.interrupted, f.id)} interr.</span>}
+              <span className="text-muted"> · {stars(averageRating(s, f.id))}</span>
             </span>
           </li>
         ))}

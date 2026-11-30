@@ -3,13 +3,25 @@
 import { useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { saveScheduleAction } from "@/app/actions";
-import { SECTOR_LABELS, SECTORS, type ScheduleSlot, type Sector } from "@/lib/pom";
+import type { Foco, ScheduleSlot, Sector } from "@/lib/pom";
 
 const input =
   "rounded-xl border border-line bg-background px-2 py-1.5 text-base focus:border-primary focus:outline-none";
 
-/** Editor del esquema horario (PER-89) y de las sugerencias por bloque (PER-93). */
-export function ScheduleEditor({ initial, initialShowHints }: { initial: ScheduleSlot[]; initialShowHints: boolean }) {
+/**
+ * Horario opcional (PER-89, PER-156): cada fila sugiere un foco según la hora,
+ * con PoM planificados y sugerencias por bloque (PER-93). Sin filas, la app
+ * propone el último foco usado.
+ */
+export function ScheduleEditor({
+  initial,
+  initialShowHints,
+  focos,
+}: {
+  initial: ScheduleSlot[];
+  initialShowHints: boolean;
+  focos: Foco[];
+}) {
   const [slots, setSlots] = useState<ScheduleSlot[]>(initial);
   const [showHints, setShowHints] = useState(initialShowHints);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -31,7 +43,13 @@ export function ScheduleEditor({ initial, initialShowHints }: { initial: Schedul
         });
       }}
     >
-      <h2 className="font-display text-3xl font-bold leading-none">Tus focos del día</h2>
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-3xl font-bold leading-none">Horario (opcional)</h2>
+        <p className="text-sm text-muted">
+          Si cargás tus horarios, la app te sugiere el foco según la hora. Si no, te propone el último que usaste.
+        </p>
+      </div>
+      {slots.length === 0 && <p className="card px-4 py-4 text-sm text-muted">No tenés horarios cargados.</p>}
 
       {slots.map((s, i) => (
         <fieldset
@@ -41,7 +59,7 @@ export function ScheduleEditor({ initial, initialShowHints }: { initial: Schedul
         >
           <div className="flex items-center gap-2">
             <input
-              aria-label="Nombre del foco del día"
+              aria-label="Nombre del horario"
               value={s.label}
               onChange={(e) => update(i, { label: e.target.value })}
               maxLength={60}
@@ -51,7 +69,7 @@ export function ScheduleEditor({ initial, initialShowHints }: { initial: Schedul
               type="button"
               onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}
               className="press grid size-9 place-items-center rounded-full text-muted hover:text-red-600"
-              aria-label="Quitar foco del día"
+              aria-label="Quitar horario"
             >
               <Trash2 className="size-4" />
             </button>
@@ -77,18 +95,21 @@ export function ScheduleEditor({ initial, initialShowHints }: { initial: Schedul
 
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1 text-sm">
-              Sector
+              Sugerir foco
               <select
                 value={s.sector ?? ""}
                 onChange={(e) => update(i, { sector: (e.target.value || null) as Sector | null })}
                 className={input}
               >
-                <option value="">Sin sector (no propone)</option>
-                {SECTORS.map((sec) => (
-                  <option key={sec} value={sec}>
-                    {SECTOR_LABELS[sec]}
-                  </option>
-                ))}
+                <option value="">Ninguno</option>
+                {focos
+                  .filter((f) => !f.archived_at || f.id === s.sector)
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                      {f.archived_at ? " (archivado)" : ""}
+                    </option>
+                  ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 text-sm">
@@ -129,11 +150,11 @@ export function ScheduleEditor({ initial, initialShowHints }: { initial: Schedul
       <button
         type="button"
         onClick={() =>
-          setSlots((all) => [...all, { start: "00:00", end: "01:00", label: "Nuevo foco", sector: null, pom_count: null }])
+          setSlots((all) => [...all, { start: "00:00", end: "01:00", label: "Nuevo horario", sector: null, pom_count: null }])
         }
         className="press rounded-xl flex items-center justify-center gap-2 border border-dashed border-primary py-3 font-bold text-primary"
       >
-        <Plus className="size-4" /> Agregar foco del día
+        <Plus className="size-4" /> Agregar horario
       </button>
 
       <label className="rounded-2xl flex items-center justify-between gap-3 border border-line bg-surface p-4 shadow-[var(--shadow)]">

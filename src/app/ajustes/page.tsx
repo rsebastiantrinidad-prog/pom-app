@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cookies } from "next/headers";
 import { getSettings } from "@/lib/db";
+import { listFocos } from "@/lib/db/focos";
 import { getVapidPublicKey } from "@/lib/db/push";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { Screen } from "../_components/screen";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Ajustes · PoM" };
 
 async function Editor() {
   await connection();
-  const [settings, publicKey] = await Promise.all([getSettings(), getVapidPublicKey()]);
+  const [settings, publicKey, focos] = await Promise.all([getSettings(), getVapidPublicKey(), listFocos()]);
   const theme = (await cookies()).get(THEME_COOKIE)?.value;
   return (
     <>
@@ -26,7 +27,7 @@ async function Editor() {
       </section>
       <PushSettings publicKey={publicKey} />
       <HowItWorks pomMinutes={settings.pom_minutes} restMinutes={settings.rest_minutes} />
-      <ScheduleEditor initial={settings.schedule} initialShowHints={settings.show_focus_hints} />
+      <ScheduleEditor initial={settings.schedule} initialShowHints={settings.show_focus_hints} focos={focos} />
       <PhoneAppsEditor initial={settings.phone_apps} />
     </>
   );

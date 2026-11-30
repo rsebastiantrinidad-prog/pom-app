@@ -3,7 +3,7 @@ import { toCsv } from "@/lib/backup";
 import { getDb } from "./index";
 
 /** Todas las tablas de la app, completas (PER-111). */
-export const BACKUP_TABLES = ["pom_sessions", "sleep_sessions", "phone_usage", "app_settings"] as const;
+export const BACKUP_TABLES = ["focos", "pom_sessions", "sleep_sessions", "phone_usage", "app_settings"] as const;
 
 /** Cada tabla como CSV, con todas sus columnas y registros, en orden de creación. */
 export async function exportTablesCsv(): Promise<{ name: string; csv: string }[]> {

@@ -1,6 +1,6 @@
 import { POM_TIMEZONE } from "./day";
 import { getPomStatus } from "./session";
-import { SECTORS, type PomSession, type ScheduleSlot, type Sector } from "./types";
+import type { PomSession, ScheduleSlot, Sector } from "./types";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
 
@@ -24,7 +24,7 @@ export function localMinutes(instant: Date): number {
 const inSlot = (slot: ScheduleSlot, minutes: number) =>
   toMinutes(slot.start) <= minutes && minutes < toMinutes(slot.end);
 
-/** Foco del día (franja horaria de la rutina) que corresponde a un instante (end exclusivo). */
+/** Fila del horario que corresponde a un instante (end exclusivo). */
 export function getSlotAt(schedule: ScheduleSlot[], instant: Date): ScheduleSlot | null {
   const now = localMinutes(instant);
   return schedule.find((s) => inSlot(s, now)) ?? null;
@@ -32,17 +32,17 @@ export function getSlotAt(schedule: ScheduleSlot[], instant: Date): ScheduleSlot
 
 export interface SlotProgress {
   slot: ScheduleSlot;
-  /** Número del próximo bloque dentro del foco del día (1 = el primero). */
+  /** Número del próximo bloque dentro de esa fila del horario (1 = el primero). */
   blockNumber: number;
-  /** Cantidad de referencia del foco del día, si tiene. */
+  /** Cantidad de referencia de la fila, si tiene. */
   total: number | null;
   /** Pista de foco para ese bloque (PER-93), si hay y están activadas. */
   hint: string | null;
 }
 
 /**
- * Foco del día actual y en qué bloque vas (PER-90). El número sale de los PoM ya
- * completados en ese foco del día y ese sector durante el día PoM, no del reloj:
+ * Fila del horario actual y en qué bloque vas (PER-90). El número sale de los PoM ya
+ * completados en esa fila y ese foco durante el día PoM, no del reloj:
  * si arrancás tarde, igual te propone el bloque 1.
  */
 export function getSlotProgress(
@@ -79,12 +79,16 @@ export function formatLocalTime(iso: string): string {
 }
 
 /**
- * Valida y normaliza el esquema horario que llega del formulario de ajustes (PER-89).
- * Devuelve los focos del día ordenados o un mensaje de error para el usuario.
+ * Valida y normaliza el horario (opcional) que llega de Ajustes (PER-89, PER-156).
+ * Cada fila puede sugerir un foco (`sector` = id de un foco existente).
+ * Devuelve las filas ordenadas o un mensaje de error para el usuario.
  */
-export function validateSchedule(input: unknown): { ok: true; schedule: ScheduleSlot[] } | { ok: false; error: string } {
-  if (!Array.isArray(input) || input.length === 0) return { ok: false, error: "Tiene que haber al menos un foco del día." };
-  if (input.length > 24) return { ok: false, error: "Demasiados focos del día (máximo 24)." };
+export function validateSchedule(
+  input: unknown,
+  focoIds: Sector[],
+): { ok: true; schedule: ScheduleSlot[] } | { ok: false; error: string } {
+  if (!Array.isArray(input)) return { ok: false, error: "Horario inválido." };
+  if (input.length > 24) return { ok: false, error: "El horario admite hasta 24 filas." };
 
   const out: ScheduleSlot[] = [];
   for (const raw of input) {
@@ -92,18 +96,18 @@ export function validateSchedule(input: unknown): { ok: true; schedule: Schedule
     const label = typeof s.label === "string" ? s.label.trim() : "";
     const name = label || `${s.start}–${s.end}`;
     if (typeof s.start !== "string" || typeof s.end !== "string" || !HHMM.test(s.start) || !HHMM.test(s.end) || s.start === "24:00") {
-      return { ok: false, error: `Foco "${name}": las horas van como HH:MM (fin hasta 24:00).` };
+      return { ok: false, error: `"${name}": las horas van como HH:MM.` };
     }
     if (toMinutes(s.end) <= toMinutes(s.start)) {
-      return { ok: false, error: `Foco "${name}": el fin tiene que ser después del inicio. Para cruzar la medianoche, dividilo en dos.` };
+      return { ok: false, error: `"${name}": el fin tiene que ser después del inicio. Para cruzar la medianoche, dividilo en dos.` };
     }
-    if (!label || label.length > 60) return { ok: false, error: "Cada foco del día necesita un nombre (hasta 60 caracteres)." };
+    if (!label || label.length > 60) return { ok: false, error: "Cada fila del horario necesita un nombre (hasta 60 caracteres)." };
     const sector = s.sector ?? null;
-    if (sector !== null && !SECTORS.includes(sector as Sector)) return { ok: false, error: `Foco "${name}": sector inválido.` };
+    if (sector !== null && !focoIds.includes(sector)) return { ok: false, error: `"${name}": elegí un foco válido.` };
     let pomCount: number | null = null;
     if (s.pom_count != null) {
       if (!Number.isInteger(s.pom_count) || s.pom_count < 1 || s.pom_count > 20) {
-        return { ok: false, error: `Foco "${name}": la cantidad de PoM va de 1 a 20.` };
+        return { ok: false, error: `"${name}": la cantidad de PoM va de 1 a 20.` };
       }
       pomCount = s.pom_count;
     }
@@ -124,7 +128,7 @@ export function validateSchedule(input: unknown): { ok: true; schedule: Schedule
   out.sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
   for (let i = 1; i < out.length; i++) {
     if (toMinutes(out[i].start) < toMinutes(out[i - 1].end)) {
-      return { ok: false, error: `Los focos "${out[i - 1].label}" y "${out[i].label}" se superponen.` };
+      return { ok: false, error: `"${out[i - 1].label}" y "${out[i].label}" se superponen en el horario.` };
     }
   }
   return { ok: true, schedule: out };

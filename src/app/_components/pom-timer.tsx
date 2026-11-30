@@ -4,11 +4,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PauseCircle, X } from "lucide-react";
 import { discardPomAction, interruptPomAction } from "@/app/actions";
-import { canDiscard, formatCountdown, getRemainingMs, type PomSession } from "@/lib/pom";
+import { canDiscard, formatCountdown, getRemainingMs, type Foco, type PomSession } from "@/lib/pom";
 import { playAlarm, unlockAudio } from "./alarm";
 import { Ambient } from "./ambient";
 import { RotatingQuote } from "./rotating-quote";
-import { SectorTag } from "./sector-tag";
+import { FocoTag } from "./foco-style";
 
 const R = 46; // radio del anillo en un viewBox de 100
 const C = 2 * Math.PI * R;
@@ -41,11 +41,13 @@ function useWakeLock() {
  */
 export function PomTimer({
   pom,
+  foco,
   serverNow,
   hint,
   blockLabel,
 }: {
   pom: PomSession;
+  foco: Foco;
   serverNow: number;
   hint?: string | null;
   blockLabel?: string | null;
@@ -105,7 +107,7 @@ export function PomTimer({
 
       {/* Encabezado */}
       <div className="flex animate-fade-up flex-col items-center gap-1 px-6 pt-[max(2rem,env(safe-area-inset-top))] text-center">
-        <SectorTag sector={pom.sector} className="text-sm font-bold text-muted" />
+        <FocoTag foco={foco} className="text-sm font-bold text-muted" />
         {blockLabel && <p className="font-display text-xl font-bold leading-none text-primary">{blockLabel}</p>}
       </div>
 

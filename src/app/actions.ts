@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { SUMMARY_SEEN_COOKIE } from "@/lib/summary-cookie";
 import { isTheme, THEME_COOKIE } from "@/lib/theme";
 import { getSettings, saveSchedule } from "@/lib/db";
+import { listFocos, saveFocos } from "@/lib/db/focos";
 import { savePhoneApps, saveUsage } from "@/lib/db/phone";
 import { discardPom, getRunningPom, interruptPom, ratePom, startPom } from "@/lib/db/poms";
 import { disablePushSubscription, savePushSubscription, scheduleEndAlarm, sendTestPush } from "@/lib/db/push";
@@ -13,20 +14,18 @@ import {
   fromLocalInput,
   getPomDay,
   getSlotAt,
+  activeFocos,
   parseHoursMinutes,
-  SECTORS,
+  validateFocos,
   validatePhoneApps,
   validateSchedule,
   validateSleepRange,
-  type Sector,
 } from "@/lib/pom";
 
 // Cloudflare Access (PER-113) filtra quién llega hasta acá, pero estas acciones
 // igual validan todo lo que reciben: son endpoints POST como cualquier otro.
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
-
-const isSector = (v: unknown): v is Sector => SECTORS.includes(v as Sector);
 
 /** Traduce los errores de la base (CHECK y triggers) a mensajes para el usuario. */
 function fail(e: unknown, fallback: string): ActionResult {
@@ -42,10 +41,11 @@ export async function startPomAction(objective: string, sector: string): Promise
   const text = objective.trim();
   if (!text) return { ok: false, error: "Escribí el objetivo del bloque." };
   if (text.length > 500) return { ok: false, error: "El objetivo es demasiado largo." };
-  if (!isSector(sector)) return { ok: false, error: "Elegí un sector." };
+  if (typeof sector !== "string") return { ok: false, error: "Elegí un foco." };
 
   const now = new Date();
-  const [settings, openSleep] = await Promise.all([getSettings(), getOpenSleep()]);
+  const [settings, openSleep, focos] = await Promise.all([getSettings(), getOpenSleep(), listFocos()]);
+  if (!activeFocos(focos).some((f) => f.id === sector)) return { ok: false, error: "Elegí un foco." };
   if (openSleep) return { ok: false, error: "Estás durmiendo: tocá “Desperté” primero." };
   try {
     await startPom({
@@ -101,7 +101,10 @@ export async function ratePomAction(id: string, rating: number, note: string): P
 }
 
 export async function saveScheduleAction(schedule: unknown, showFocusHints: boolean): Promise<ActionResult> {
-  const res = validateSchedule(schedule);
+  const res = validateSchedule(
+    schedule,
+    (await listFocos()).map((f) => f.id),
+  );
   if (!res.ok) return res;
   try {
     await saveSchedule(res.schedule, showFocusHints === true);
@@ -269,4 +272,22 @@ export async function testPushAction(): Promise<ActionResult> {
   } catch (e) {
     return fail(e, "No se pudo enviar el aviso de prueba.");
   }
+}
+
+/** Guarda la lista completa de focos (PER-155): crear, renombrar, ordenar, metas y archivar. */
+export async function saveFocosAction(input: unknown): Promise<ActionResult> {
+  const existing = await listFocos();
+  const res = validateFocos(
+    input,
+    existing.map((f) => f.id),
+  );
+  if (!res.ok) return res;
+  // Los ids nuevos los genera el navegador (validados: formato y sin repetir).
+  try {
+    await saveFocos(res.focos, new Date());
+  } catch (e) {
+    return fail(e, "No se pudieron guardar los focos.");
+  }
+  refresh();
+  return { ok: true };
 }

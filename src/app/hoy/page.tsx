@@ -1,8 +1,10 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { addPomDays, getPomDay } from "@/lib/pom";
 import { getSettings } from "@/lib/db";
+import { listFocos } from "@/lib/db/focos";
 import { getGameStats } from "@/lib/db/game";
 import { listPomsForDay } from "@/lib/db/poms";
 import { listSleepForDays } from "@/lib/db/sleep";
@@ -28,22 +30,32 @@ async function Today() {
   const settings = await getSettings();
   const today = getPomDay(now, settings.day_start_hour);
   const yesterday = addPomDays(today, -1);
-  const [poms, sleeps, game] = await Promise.all([
+  const [poms, sleeps, game, focos] = await Promise.all([
     listPomsForDay(today),
     listSleepForDays([yesterday, today]),
     getGameStats(settings, now),
+    listFocos(),
   ]);
 
   return (
     <>
       <p className="-mt-3 text-sm font-semibold text-muted">{fmtDay(today)}</p>
       <section className="card animate-fade-up p-5">
-        <DayRings rings={game.rings} />
+        {game.rings.length ? (
+          <DayRings rings={game.rings} focos={focos} />
+        ) : (
+          <p className="text-sm text-muted">
+            Poné una meta diaria a tus focos para ver tus anillos del día.{" "}
+            <Link href="/focos" className="font-bold text-primary">
+              Configurar focos
+            </Link>
+          </p>
+        )}
       </section>
       <div className="animate-fade-up [animation-delay:60ms]">
         <StreakLevel streak={game.streak} level={game.level} />
       </div>
-      <DayList poms={poms} now={now} />
+      <DayList poms={poms} now={now} focos={focos} />
       <SleepSection
         serverNow={now.getTime()}
         days={[

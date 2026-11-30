@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { addPomDays, getPomDay, getSlotProgress, needsRating } from "@/lib/pom";
+import { activeFocos, addPomDays, focoById, getPomDay, getPomStatus, getSlotProgress, needsRating } from "@/lib/pom";
 import { getSettings } from "@/lib/db";
+import { getLastFocoId, listFocos } from "@/lib/db/focos";
 import { getGameStats } from "@/lib/db/game";
 import { getRunningPom, listPomsForDay } from "@/lib/db/poms";
 import { getOpenSleep } from "@/lib/db/sleep";
@@ -28,12 +29,22 @@ async function Focus() {
   const today = getPomDay(now, settings.day_start_hour);
   // Resumen matinal (PER-99): hasta que se cierre en el día PoM de hoy.
   const showSummary = (await cookies()).get(SUMMARY_SEEN_COOKIE)?.value !== today;
-  const [running, poms, openSleep, summary] = await Promise.all([
+  const [running, poms, openSleep, summary, focos, lastFocoId] = await Promise.all([
     getRunningPom(now),
     listPomsForDay(today),
     getOpenSleep(),
     showSummary ? getDaySummary(addPomDays(today, -1), now) : null,
+    listFocos(),
+    getLastFocoId(),
   ]);
+
+  // Minutos completados hoy por foco (anillo de la meta diaria).
+  const todayMinutes: Record<string, number> = {};
+  for (const p of poms) {
+    if (getPomStatus(p, now) !== "completed") continue;
+    const m = Math.round((new Date(p.ends_at).getTime() - new Date(p.started_at).getTime()) / 60_000);
+    todayMinutes[p.sector] = (todayMinutes[p.sector] ?? 0) + m;
+  }
 
   const last = poms.at(-1);
   const toRate =
@@ -54,9 +65,12 @@ async function Focus() {
     <>
       {openSleep && <SleepScreen key={openSleep.id} session={openSleep} serverNow={now.getTime()} />}
       {running ? (
-        <PomTimer key={running.id} pom={running} serverNow={now.getTime()} hint={runningHint} blockLabel={blockLabel} />
+        <PomTimer key={running.id} pom={running} foco={focoById(focos, running.sector)} serverNow={now.getTime()} hint={runningHint} blockLabel={blockLabel} />
       ) : (
         <StartForm
+          focos={activeFocos(focos)}
+          lastFocoId={lastFocoId}
+          todayMinutes={todayMinutes}
           schedule={settings.schedule}
           todaysPoms={poms.map(({ sector, started_at, ends_at, discarded_at, interrupted_at }) => ({
             sector,
@@ -71,9 +85,9 @@ async function Focus() {
         />
       )}
       {toRate && game ? (
-        <FinishedCard key={toRate.id} pom={toRate} level={game.level} />
+        <FinishedCard key={toRate.id} pom={toRate} level={game.level} foco={focoById(focos, toRate.sector)} />
       ) : (
-        summary && !running && !openSleep && <MorningSummary today={today} summary={summary} />
+        summary && !running && !openSleep && <MorningSummary today={today} summary={summary} focos={focos} />
       )}
     </>
   );

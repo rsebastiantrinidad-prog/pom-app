@@ -2,7 +2,8 @@ import { addPomDays, type PomDay } from "./day";
 import { getPomStatus } from "./session";
 import { sleepMinutes } from "./sleep";
 import { weekStart } from "./summary";
-import { SECTORS, type PomSession, type ScheduleSlot, type Sector, type SleepSession } from "./types";
+import { activeFocos, type Foco } from "./focos";
+import type { PomSession, Sector, SleepSession } from "./types";
 
 /**
  * Gamificación: todo se calcula a partir del historial (no hay tablas nuevas),
@@ -11,7 +12,7 @@ import { SECTORS, type PomSession, type ScheduleSlot, type Sector, type SleepSes
  */
 
 export const XP_PER_POM = 10;
-/** Bonus por cada anillo de sector cerrado en un día. */
+/** Bonus por cada anillo de foco cerrado en un día. */
 export const XP_PER_RING = 20;
 /** Días sin PoM por semana (lunes a domingo) que no cortan la racha. */
 export const FREEZES_PER_WEEK = 2;
@@ -19,6 +20,7 @@ export const FREEZES_PER_WEEK = 2;
 type PomLite = Pick<PomSession, "sector" | "pom_day" | "started_at" | "ends_at" | "discarded_at" | "interrupted_at" | "rating">;
 type SleepLite = Pick<SleepSession, "pom_day" | "started_at" | "ended_at">;
 
+/** Anillo del día de un foco: minutos dedicados contra su meta diaria. */
 export interface Ring {
   sector: Sector;
   done: number;
@@ -60,11 +62,11 @@ export interface GameStats {
   totalPoms: number;
 }
 
-/** PoM de referencia por sector según el esquema horario (suma de sus focos del día). */
-export function sectorGoals(schedule: ScheduleSlot[]): Record<Sector, number> {
-  const goals = { estudio: 0, personal: 0, dbp: 0 } as Record<Sector, number>;
-  for (const s of schedule) if (s.sector && s.pom_count) goals[s.sector] += s.pom_count;
-  return goals;
+/** Metas diarias (minutos) de los focos activos que tienen una. */
+export function focoGoals(focos: Foco[]): { sector: Sector; goal: number }[] {
+  return activeFocos(focos)
+    .filter((f) => f.daily_goal_minutes)
+    .map((f) => ({ sector: f.id, goal: f.daily_goal_minutes! }));
 }
 
 /** XP acumulada necesaria para llegar al nivel `n` (nivel 1 = 0 XP; cada nivel pide 50 XP más que el anterior). */
@@ -82,14 +84,14 @@ export function levelFromXp(xp: number): Level {
 export function computeGame(input: {
   poms: PomLite[];
   sleeps: SleepLite[];
-  schedule: ScheduleSlot[];
+  focos: Foco[];
   today: PomDay;
   now: Date;
 }): GameStats {
-  const { poms, sleeps, schedule, today, now } = input;
-  const goals = sectorGoals(schedule);
+  const { poms, sleeps, focos, today, now } = input;
+  const goals = focoGoals(focos);
 
-  // Completados por día y sector.
+  // Minutos completados por día y foco.
   const byDay = new Map<PomDay, Record<Sector, number>>();
   const ordered = [...poms].sort((a, b) => a.started_at.localeCompare(b.started_at));
   let total = 0;
@@ -100,8 +102,9 @@ export function computeGame(input: {
     const status = getPomStatus(p, now);
     if (status === "completed") {
       total++;
-      const d = byDay.get(p.pom_day) ?? { estudio: 0, personal: 0, dbp: 0 };
-      d[p.sector]++;
+      const d = byDay.get(p.pom_day) ?? {};
+      const minutes = Math.round((new Date(p.ends_at).getTime() - new Date(p.started_at).getTime()) / 60_000);
+      d[p.sector] = (d[p.sector] ?? 0) + minutes;
       byDay.set(p.pom_day, d);
       if (p.rating === 5) fiveStars++;
       cleanRun++;
@@ -112,17 +115,16 @@ export function computeGame(input: {
   }
 
   // Anillos de hoy.
-  const todayCounts = byDay.get(today) ?? { estudio: 0, personal: 0, dbp: 0 };
-  const rings = SECTORS.filter((s) => goals[s] > 0).map((s) => ({ sector: s, done: todayCounts[s], goal: goals[s] }));
+  const todayMinutes = byDay.get(today) ?? {};
+  const rings = goals.map(({ sector, goal }) => ({ sector, done: todayMinutes[sector] ?? 0, goal }));
 
   // Anillos cerrados en la historia (XP y logros).
   let ringsClosed = 0;
   let fullDays = 0;
-  const ringSectors = SECTORS.filter((s) => goals[s] > 0);
-  for (const counts of byDay.values()) {
-    const closed = ringSectors.filter((s) => counts[s] >= goals[s]).length;
+  for (const minutes of byDay.values()) {
+    const closed = goals.filter(({ sector, goal }) => (minutes[sector] ?? 0) >= goal).length;
     ringsClosed += closed;
-    if (ringSectors.length && closed === ringSectors.length) fullDays++;
+    if (goals.length && closed === goals.length) fullDays++;
   }
 
   const level = levelFromXp(total * XP_PER_POM + ringsClosed * XP_PER_RING);
@@ -150,8 +152,8 @@ export function computeGame(input: {
     a("pom-10", "En marcha", "Completá 10 PoM.", total, 10),
     a("pom-50", "Constancia", "Completá 50 PoM.", total, 50),
     a("pom-100", "Centenario", "Completá 100 PoM.", total, 100),
-    a("anillo", "Anillo cerrado", "Llegá a los PoM planificados de un sector en un día.", ringsClosed, 1),
-    a("dia-redondo", "Día redondo", "Cerrá todos los anillos el mismo día.", fullDays, 1),
+    a("anillo", "Anillo cerrado", "Llegá a la meta diaria de un foco.", ringsClosed, 1),
+    a("dia-redondo", "Día redondo", "Llegá a la meta de todos tus focos el mismo día.", fullDays, 1),
     a("racha-7", "Semana en racha", "Llegá a una racha de 7 días.", streak.best, 7),
     a("racha-30", "Mes en racha", "Llegá a una racha de 30 días.", streak.best, 30),
     a("foco-firme", "Foco firme", "Completá 10 PoM seguidos sin interrumpir ninguno.", bestCleanRun, 10),

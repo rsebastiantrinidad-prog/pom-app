@@ -1,38 +1,11 @@
-import { SECTORS, type PerSector, type Sector } from "@/lib/pom";
+import { focoById, of, type Foco, type PerSector } from "@/lib/pom";
+import { FOCO_TEX } from "./foco-style";
 
 /**
  * Gráficos de barras horizontales (PER-100, PER-101, PER-110): en el celular se
  * leen mejor que columnas, y cada fila lleva su número escrito, así nada depende
- * solo del color. Los sectores suman textura (rayas, puntos, liso).
+ * solo del color. Cada foco suma su textura (rayas, puntos, liso…).
  */
-
-export const SECTOR_SHORT: Record<Sector, string> = {
-  estudio: "Estudio",
-  personal: "Personal",
-  dbp: "DBP",
-};
-
-const TEX: Record<Sector, string> = {
-  estudio: "tex-estudio",
-  personal: "tex-personal",
-  dbp: "tex-dbp",
-};
-
-export function SectorSwatch({ sector, className = "size-3.5" }: { sector: Sector; className?: string }) {
-  return <span aria-hidden className={`inline-block shrink-0 rounded-[3px] ${TEX[sector]} ${className}`} />;
-}
-
-export function SectorLegend() {
-  return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-muted">
-      {SECTORS.map((s) => (
-        <li key={s} className="flex items-center gap-1.5">
-          <SectorSwatch sector={s} /> {SECTOR_SHORT[s]}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export interface PomRow {
   key: string;
@@ -43,14 +16,14 @@ export interface PomRow {
   extra?: string | null;
 }
 
-/** Barras apiladas de PoM completados por sector. */
-export function PomBars({ rows }: { rows: PomRow[] }) {
+/** Barras apiladas de PoM completados por foco (en el orden de `focos`). */
+export function PomBars({ rows, focos }: { rows: PomRow[]; focos: Foco[] }) {
   const max = Math.max(1, ...rows.map((r) => r.total));
   return (
     <ol className="flex flex-col gap-3">
       {rows.map((r) => {
-        const parts = SECTORS.filter((s) => r.completed[s] > 0);
-        const desc = parts.map((s) => `${r.completed[s]} ${SECTOR_SHORT[s]}`).join(" · ");
+        const parts = focos.filter((f) => of(r.completed, f.id) > 0);
+        const desc = parts.map((f) => `${of(r.completed, f.id)} ${f.name}`).join(" · ");
         return (
           <li key={r.key} className="grid grid-cols-[3.75rem_1fr_2rem] items-center gap-x-2 gap-y-1">
             <span className="text-sm font-bold capitalize leading-tight">{r.label}</span>
@@ -59,12 +32,12 @@ export function PomBars({ rows }: { rows: PomRow[] }) {
               role="img"
               aria-label={`${r.label}: ${r.total} PoM${desc ? ` (${desc})` : ""}`}
             >
-              {parts.map((s) => (
+              {parts.map((f) => (
                 <span
-                  key={s}
-                  title={`${SECTOR_SHORT[s]}: ${r.completed[s]}`}
-                  className={`h-full last:rounded-r-[4px] ${TEX[s]}`}
-                  style={{ width: `${(r.completed[s] / max) * 100}%` }}
+                  key={f.id}
+                  title={`${f.name}: ${of(r.completed, f.id)}`}
+                  className={`h-full last:rounded-r-[4px] ${FOCO_TEX[f.color]}`}
+                  style={{ width: `${(of(r.completed, f.id) / max) * 100}%` }}
                 />
               ))}
             </div>
@@ -160,4 +133,11 @@ export function shortDuration(m: number): string {
   const min = m % 60;
   if (!h) return `${min} min`;
   return min ? `${h} h ${String(min).padStart(2, "0")}` : `${h} h`;
+}
+
+/** Focos a mostrar en un gráfico: los que tienen datos y los activos, en orden. */
+export function chartFocos(focos: Foco[], ...records: PerSector<number>[]): Foco[] {
+  const used = new Set(records.flatMap((r) => Object.keys(r).filter((k) => r[k] > 0)));
+  const ids = new Set([...focos.filter((f) => !f.archived_at).map((f) => f.id), ...used]);
+  return [...ids].map((id) => focoById(focos, id)).sort((a, b) => a.sort - b.sort);
 }

@@ -1,13 +1,10 @@
 import type { PomDay } from "./day";
 
-export const SECTORS = ["estudio", "personal", "dbp"] as const;
-export type Sector = (typeof SECTORS)[number];
-
-export const SECTOR_LABELS: Record<Sector, string> = {
-  estudio: "Estudio/lectura",
-  personal: "Tareas personales",
-  dbp: "Driven By People",
-};
+/**
+ * Id de un foco (tabla `focos`). En `pom_sessions` y en el horario se guarda en
+ * la columna histórica `sector`: los focos los define el usuario (PER-154).
+ */
+export type Sector = string;
 
 /** Fila de `pom_sessions`. Fechas como ISO string (timestamptz). */
 export interface PomSession {
@@ -50,7 +47,7 @@ export interface PhoneUsage {
   updated_at: string;
 }
 
-/** Foco del día (franja horaria de la rutina). `end` exclusivo, formato HH:MM ("24:00" permitido). */
+/** Fila del horario. `end` exclusivo, formato HH:MM ("24:00" permitido). */
 export interface ScheduleSlot {
   start: string;
   end: string;

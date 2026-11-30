@@ -1,15 +1,16 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, Download, HelpCircle, Settings2, Smartphone } from "lucide-react";
+import { ChevronRight, Download, HelpCircle, Settings2, Smartphone, Target } from "lucide-react";
 import { BrandLogo } from "../_components/brand";
 import { Screen } from "../_components/screen";
 
 export const metadata: Metadata = { title: "Más · PoM" };
 
 const rows = [
+  { href: "/focos", icon: Target, title: "Focos", desc: "Tus categorías: nombre, color y meta diaria" },
   { href: "/movil", icon: Smartphone, title: "Uso del móvil", desc: "Cargá el tiempo de pantalla por app" },
-  { href: "/ajustes", icon: Settings2, title: "Ajustes", desc: "Tema, avisos, horario y apps del móvil" },
-  { href: "/ajustes#como-funciona", icon: HelpCircle, title: "Cómo funciona", desc: "Qué es un PoM, los focos del día y los bloques" },
+  { href: "/ajustes", icon: Settings2, title: "Ajustes", desc: "Tema, avisos, horario opcional y apps del móvil" },
+  { href: "/ajustes#como-funciona", icon: HelpCircle, title: "Cómo funciona", desc: "Qué es un PoM, los focos y el horario" },
 ];
 
 /** Pestaña Más: todo lo que no es del día a día, en una lista simple. */

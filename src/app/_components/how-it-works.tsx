@@ -1,4 +1,4 @@
-import { CalendarClock, Hash, Timer } from "lucide-react";
+import { CalendarClock, Target, Timer } from "lucide-react";
 
 /** Explicación breve de cómo funciona PoM, arriba de la configuración. */
 export function HowItWorks({ pomMinutes, restMinutes }: { pomMinutes: number; restMinutes: number }) {
@@ -15,23 +15,23 @@ export function HowItWorks({ pomMinutes, restMinutes }: { pomMinutes: number; re
       ),
     },
     {
-      icon: CalendarClock,
-      title: "Para qué sirven los focos del día",
+      icon: Target,
+      title: "Qué es un foco",
       text: (
         <>
-          Son los grandes momentos de tu día, cada uno con su horario. Ejemplo: de 15:00 a 22:00, <b>Driven By People</b>.
-          Cuando abrís la app, mira la hora y te propone el sector del foco del día en el que estás. Los focos sin sector (como
-          Dormir) no proponen nada: ahí elegís vos.
+          Es a qué le dedicás el bloque: por ejemplo <b>Driven By People</b>, <b>Estudio</b> o <b>Casa</b>. Los creás vos en{" "}
+          <b>Más → Focos</b>, cada uno con su color y, si querés, una <b>meta diaria</b> (ej. 5 h). Con la meta, la app te
+          muestra un anillo que se cierra al cumplirla.
         </>
       ),
     },
     {
-      icon: Hash,
-      title: "PoM planificados",
+      icon: CalendarClock,
+      title: "Horario (opcional)",
       text: (
         <>
-          Cuántos bloques querés hacer en ese foco. Con 8, la app te muestra <b>“bloque 3 de 8”</b> para que sepas
-          cuánto llevás. Es una guía, no una obligación: podés hacer más o menos.
+          Si cargás tus horarios, la app mira la hora y te sugiere el foco que te toca, con cuántos bloques planificaste
+          (<b>“bloque 3 de 8”</b>). Si no cargás nada, te propone el último foco que usaste.
         </>
       ),
     },

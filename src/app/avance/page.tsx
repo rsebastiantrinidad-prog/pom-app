@@ -6,6 +6,7 @@ import { PauseCircle } from "lucide-react";
 import {
   addPomDays,
   averageRating,
+  focoById,
   combineSummaries,
   daysBetween,
   formatLocalTime,
@@ -16,11 +17,13 @@ import {
   type PomDay,
 } from "@/lib/pom";
 import { getSettings } from "@/lib/db";
+import { listFocos } from "@/lib/db/focos";
 import { getGameStats } from "@/lib/db/game";
 import { getDaySummaries } from "@/lib/db/summary";
 import { Achievements, StreakLevel } from "../_components/game";
 import { Screen } from "../_components/screen";
-import { HoursBars, PomBars, SectorLegend, SectorSwatch, SECTOR_SHORT, shortDuration } from "../_components/charts";
+import { chartFocos, HoursBars, PomBars, shortDuration } from "../_components/charts";
+import { FocoLegend, FocoSwatch } from "../_components/foco-style";
 
 export const metadata: Metadata = { title: "Avance · PoM" };
 
@@ -80,9 +83,10 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
   const switched = g === "dia" && nDays > MAX_DAY_ROWS;
   if (switched) g = "semana";
 
-  const [days, game] = await Promise.all([getDaySummaries(from, to, now), getGameStats(settings, now)]);
+  const [days, game, allFocos] = await Promise.all([getDaySummaries(from, to, now), getGameStats(settings, now), listFocos()]);
   const periods = groupSummaries(days, g);
   const totals = combineSummaries(days);
+  const shown = chartFocos(allFocos, totals.completed);
   const interruptions = days.flatMap((d) => d.interruptions).reverse();
 
   const presets: { label: string; days: number; por: Granularity }[] = [
@@ -165,9 +169,10 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
       <section className={`${card} animate-fade-up [animation-delay:120ms]`}>
         <div className="flex flex-col gap-2">
           <h2 className="font-display text-3xl font-bold leading-none">PoM completados{unit}</h2>
-          <SectorLegend />
+          <FocoLegend focos={shown} />
         </div>
         <PomBars
+          focos={shown}
           rows={periods.map((p) => ({
             key: p.key,
             label: periodLabel(p, g),
@@ -190,7 +195,7 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
             label: periodLabel(p, g),
             value: p.sleepAvg,
           }))}
-          barClass="bg-[var(--sector-estudio)]"
+          barClass="bg-[var(--foco-noche)]"
           format={shortDuration}
           minScaleHours={8}
         />
@@ -224,7 +229,7 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
                 <span className="flex items-center gap-2 text-xs font-semibold text-muted">
                   <PauseCircle className="size-3.5 text-primary" />
                   <span>{dayMonth(i.pom_day)}</span> · {formatLocalTime(i.started_at)} ·
-                  <SectorSwatch sector={i.sector} className="size-2.5" /> {SECTOR_SHORT[i.sector]}
+                  <FocoSwatch foco={focoById(allFocos, i.sector)} className="size-2.5" /> {focoById(allFocos, i.sector).name}
                 </span>
                 <span className="font-bold leading-snug">{i.objective}</span>
                 <span className="text-sm text-muted">“{i.note}”</span>

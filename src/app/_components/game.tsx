@@ -1,39 +1,37 @@
 import { Check, Flame, Lock, Snowflake, Trophy } from "lucide-react";
-import type { Achievement, Level, Ring, Sector, Streak } from "@/lib/pom";
-import { SECTOR_SHORT } from "./charts";
-
-const STROKE: Record<Sector, string> = {
-  estudio: "var(--sector-estudio)",
-  personal: "var(--sector-personal)",
-  dbp: "var(--sector-dbp)",
-};
+import { focoById, formatGoal, type Achievement, type Foco, type Level, type Ring, type Streak } from "@/lib/pom";
+import { FOCO_VAR } from "./foco-style";
 
 /**
- * Anillos del día (uno por sector): se cierran al llegar a los PoM planificados
- * de sus focos del día. Al lado, la leyenda con los números (no depende del color).
+ * Anillos del día (uno por foco con meta): se cierran al llegar a la meta diaria
+ * en minutos. Al lado, la leyenda con los números (no depende del color).
+ * Con muchos focos, se dibujan los 4 primeros y la leyenda muestra todos.
  */
-export function DayRings({ rings, size = 132 }: { rings: Ring[]; size?: number }) {
-  const width = 9;
+export function DayRings({ rings, focos, size = 132 }: { rings: Ring[]; focos: Foco[]; size?: number }) {
+  const drawn = rings.slice(0, 4);
+  const width = drawn.length > 3 ? 7 : 9;
   const gap = 3;
-  const done = rings.reduce((a, r) => a + r.done, 0);
+  const done = rings.reduce((a, r) => a + Math.min(r.done, r.goal), 0);
   const goal = rings.reduce((a, r) => a + r.goal, 0);
+  const pct = goal ? Math.round((done / goal) * 100) : 0;
   return (
-    <div className="flex items-center gap-5">
+    <div className="flex flex-col items-center gap-4">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img" aria-label={`${done} de ${goal} PoM del día`}>
-          {rings.map((r, i) => {
+        <svg viewBox="0 0 100 100" className="size-full -rotate-90" role="img" aria-label={`${pct}% de la meta del día`}>
+          {drawn.map((r, i) => {
+            const color = FOCO_VAR[focoById(focos, r.sector).color];
             const radius = 50 - width / 2 - i * (width + gap);
             const c = 2 * Math.PI * radius;
             const p = r.goal ? Math.min(1, r.done / r.goal) : 0;
             return (
               <g key={r.sector}>
-                <circle cx="50" cy="50" r={radius} fill="none" stroke={STROKE[r.sector]} strokeOpacity="0.16" strokeWidth={width} />
+                <circle cx="50" cy="50" r={radius} fill="none" stroke={color} strokeOpacity="0.16" strokeWidth={width} />
                 <circle
                   cx="50"
                   cy="50"
                   r={radius}
                   fill="none"
-                  stroke={STROKE[r.sector]}
+                  stroke={color}
                   strokeWidth={width}
                   strokeLinecap="round"
                   strokeDasharray={c}
@@ -47,20 +45,23 @@ export function DayRings({ rings, size = 132 }: { rings: Ring[]; size?: number }
         </svg>
         <div className="absolute inset-0 grid place-items-center">
           <span className="font-display text-3xl font-bold leading-none tabular-nums">
-            {done}
-            <span className="text-base text-muted">/{goal}</span>
+            {pct}
+            <span className="text-base text-muted">%</span>
           </span>
         </div>
       </div>
-      <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
+      <ul className="grid w-full grid-cols-2 gap-x-4 gap-y-2.5">
         {rings.map((r) => {
           const closed = r.done >= r.goal;
+          const foco = focoById(focos, r.sector);
           return (
-            <li key={r.sector} className="flex items-center gap-2 text-sm">
-              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: STROKE[r.sector] }} />
-              <span className="flex-1 font-semibold">{SECTOR_SHORT[r.sector]}</span>
-              <span className="font-bold tabular-nums">
-                {r.done}/{r.goal}
+            <li key={r.sector} className="flex items-start gap-2">
+              <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: FOCO_VAR[foco.color] }} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold leading-tight">{foco.name}</span>
+                <span className="text-xs font-semibold text-muted tabular-nums">
+                  {formatGoal(r.done)} / {formatGoal(r.goal)}
+                </span>
               </span>
               {closed ? (
                 <Check className="size-4 text-accent-strong" aria-label="cerrado" />

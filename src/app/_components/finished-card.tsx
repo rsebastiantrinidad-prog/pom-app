@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { PartyPopper, Sparkles } from "lucide-react";
-import { XP_PER_POM, type Level, type PomSession } from "@/lib/pom";
+import { XP_PER_POM, type Foco, type Level, type PomSession } from "@/lib/pom";
 import { RatingForm } from "./rating";
-import { SectorTag } from "./sector-tag";
+import { FocoTag } from "./foco-style";
 import { Sheet } from "./sheet";
 
 /**
  * Bloque terminado (PER-85, PER-109): hoja inferior con la recompensa (+XP) y
  * la valoración. Se puede cerrar y valorar después desde "Hoy".
  */
-export function FinishedCard({ pom, level }: { pom: PomSession; level: Level }) {
+export function FinishedCard({ pom, level, foco }: { pom: PomSession; level: Level; foco: Foco }) {
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
   const pct = level.to > level.from ? ((level.xp - level.from) / (level.to - level.from)) * 100 : 0;
@@ -39,7 +39,7 @@ export function FinishedCard({ pom, level }: { pom: PomSession; level: Level }) 
         </div>
       </div>
       <div className="flex flex-col gap-1">
-        <SectorTag sector={pom.sector} className="text-xs font-semibold text-muted" />
+        <FocoTag foco={foco} className="text-xs font-semibold text-muted" />
         <p className="font-bold leading-snug">{pom.objective}</p>
       </div>
       <p className="text-sm font-semibold">¿Cómo te fue?</p>
