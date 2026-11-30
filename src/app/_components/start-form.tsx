@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { startPomAction } from "@/app/actions";
@@ -16,6 +16,7 @@ import {
 } from "@/lib/pom";
 import { unlockAudio } from "./alarm";
 import { FOCO_VAR } from "./foco-style";
+import { StartCountdown } from "./start-countdown";
 
 type PomLite = Pick<PomSession, "sector" | "started_at" | "ends_at" | "discarded_at" | "interrupted_at">;
 
@@ -66,6 +67,23 @@ export function StartForm({
   const [pending, startTransition] = useTransition();
   const ready = objective.trim().length > 0 && sector !== null && !pending;
 
+  // Cuenta regresiva de 5 s antes de arrancar: el PoM se crea recién al llegar a cero.
+  const [counting, setCounting] = useState<{ objective: string; sector: Sector; minutes: PomDuration } | null>(null);
+  const startNow = useCallback(() => {
+    if (!counting) return;
+    const { objective: text, sector: s, minutes } = counting;
+    startTransition(async () => {
+      const res = await startPomAction(text, s, minutes);
+      if (res.ok) {
+        setObjective("");
+        setPicked(null);
+      } else {
+        setCounting(null);
+        setError(res.error);
+      }
+    });
+  }, [counting]);
+
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
@@ -83,17 +101,20 @@ export function StartForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready || !sector) return;
-        unlockAudio();
+        unlockAudio(); // el toque habilita el sonido de la cuenta y de la alarma
         setError(null);
-        startTransition(async () => {
-          const res = await startPomAction(objective, sector, pomMinutes);
-          if (res.ok) {
-            setObjective("");
-            setPicked(null);
-          } else setError(res.error);
-        });
+        setCounting({ objective: objective.trim(), sector, minutes: pomMinutes });
       }}
     >
+      {counting && (
+        <StartCountdown
+          foco={focos.find((f) => f.id === counting.sector) ?? null}
+          objective={counting.objective}
+          minutes={counting.minutes}
+          onCancel={() => setCounting(null)}
+          onDone={startNow}
+        />
+      )}
       {/* Ahora */}
       <div className="flex animate-fade-up flex-col items-center gap-1 text-center">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted">{suggested ? "Ahora te toca" : "Foco"}</p>

@@ -31,3 +31,20 @@ export function playAlarm() {
     osc.stop(start + 1.3);
   });
 }
+
+/** Tic suave de la cuenta regresiva previa; `go` es la nota final, un poco más aguda. */
+export function playTick(go = false) {
+  navigator.vibrate?.(go ? 120 : 25);
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = go ? 1046.5 : 523.25;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(go ? 0.22 : 0.12, t + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + (go ? 0.6 : 0.18));
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.7);
+}
