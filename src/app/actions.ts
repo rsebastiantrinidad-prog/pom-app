@@ -15,6 +15,7 @@ import {
   getPomDay,
   getSlotAt,
   activeFocos,
+  isPomDuration,
   parseHoursMinutes,
   validateFocos,
   validatePhoneApps,
@@ -37,11 +38,12 @@ function fail(e: unknown, fallback: string): ActionResult {
   return { ok: false, error: fallback };
 }
 
-export async function startPomAction(objective: string, sector: string): Promise<ActionResult> {
+export async function startPomAction(objective: string, sector: string, minutes: number): Promise<ActionResult> {
   const text = objective.trim();
   if (!text) return { ok: false, error: "Escribí el objetivo del bloque." };
   if (text.length > 500) return { ok: false, error: "El objetivo es demasiado largo." };
   if (typeof sector !== "string") return { ok: false, error: "Elegí un foco." };
+  if (!isPomDuration(minutes)) return { ok: false, error: "Elegí la duración: 15, 20, 30 o 40 minutos." };
 
   const now = new Date();
   const [settings, openSleep, focos] = await Promise.all([getSettings(), getOpenSleep(), listFocos()]);
@@ -53,14 +55,14 @@ export async function startPomAction(objective: string, sector: string): Promise
       sector,
       sectorSuggested: getSlotAt(settings.schedule, now)?.sector ?? null,
       now,
-      pomMinutes: settings.pom_minutes,
+      pomMinutes: minutes,
       dayStartHour: settings.day_start_hour,
     });
   } catch (e) {
     return fail(e, "No se pudo iniciar el PoM.");
   }
   // Aviso push al terminar (PER-106): llega aunque el celular esté bloqueado.
-  await scheduleEndAlarm(new Date(now.getTime() + settings.pom_minutes * 60_000));
+  await scheduleEndAlarm(new Date(now.getTime() + minutes * 60_000));
   refresh();
   return { ok: true };
 }

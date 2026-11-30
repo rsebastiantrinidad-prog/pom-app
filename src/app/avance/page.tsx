@@ -6,6 +6,9 @@ import { PauseCircle } from "lucide-react";
 import {
   addPomDays,
   averageRating,
+  formatGoal,
+  of,
+  type PerSector,
   focoById,
   combineSummaries,
   daysBetween,
@@ -23,7 +26,7 @@ import { getDaySummaries } from "@/lib/db/summary";
 import { Achievements, StreakLevel } from "../_components/game";
 import { Screen } from "../_components/screen";
 import { chartFocos, HoursBars, PomBars, shortDuration } from "../_components/charts";
-import { FocoLegend, FocoSwatch } from "../_components/foco-style";
+import { FOCO_TEX, FocoLegend, FocoSwatch } from "../_components/foco-style";
 
 export const metadata: Metadata = { title: "Avance · PoM" };
 
@@ -31,6 +34,7 @@ type Params = {
   desde?: string | string[];
   hasta?: string | string[];
   por?: string | string[];
+  foco?: string | string[];
 };
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -86,8 +90,26 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
   const [days, game, allFocos] = await Promise.all([getDaySummaries(from, to, now), getGameStats(settings, now), listFocos()]);
   const periods = groupSummaries(days, g);
   const totals = combineSummaries(days);
-  const shown = chartFocos(allFocos, totals.completed);
-  const interruptions = days.flatMap((d) => d.interruptions).reverse();
+  const allShown = chartFocos(allFocos, totals.completedMinutes);
+  // Filtro opcional por un foco (PER-160).
+  const filterId = allFocos.some((f) => f.id === one(sp.foco)) ? one(sp.foco)! : null;
+  const shown = filterId ? allShown.filter((f) => f.id === filterId) : allShown;
+  const only = (r: PerSector<number>): PerSector<number> => (filterId ? { [filterId]: of(r, filterId) } : r);
+  const focoQS = filterId ? `&foco=${filterId}` : "";
+  const baseQS = `desde=${from}&hasta=${to}&por=${g}`;
+
+  // Tiempo por foco en el rango, de mayor a menor, contra su meta diaria.
+  const byFoco = allShown
+    .map((f) => ({ foco: f, minutes: of(totals.completedMinutes, f.id), pomCount: of(totals.completed, f.id) }))
+    .filter((x) => x.minutes > 0 || !x.foco.archived_at)
+    .sort((a, b) => b.minutes - a.minutes);
+  const maxFoco = Math.max(1, ...byFoco.map((x) => x.minutes));
+  const totalMinutes = filterId ? of(totals.completedMinutes, filterId) : totals.completedMinutesTotal;
+  const totalPoms = filterId ? of(totals.completed, filterId) : totals.completedTotal;
+  const interruptions = days
+    .flatMap((d) => d.interruptions)
+    .filter((i) => !filterId || i.sector === filterId)
+    .reverse();
 
   const presets: { label: string; days: number; por: Granularity }[] = [
     { label: "7 días", days: 7, por: "dia" },
@@ -112,7 +134,7 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
           {presets.map((p) => (
             <Link
               key={p.label}
-              href={`/avance?desde=${addPomDays(today, -(p.days - 1))}&hasta=${today}&por=${p.por}`}
+              href={`/avance?desde=${addPomDays(today, -(p.days - 1))}&hasta=${today}&por=${p.por}${focoQS}`}
               className={`press whitespace-nowrap rounded-xl py-2 text-center text-xs font-bold ${
                 isActive(p) ? "bg-surface text-foreground shadow-sm" : "text-muted"
               }`}
@@ -154,9 +176,9 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
       {/* Resumen del rango */}
       <div className="card grid animate-fade-up grid-cols-3 divide-x divide-line py-4 text-center [animation-delay:60ms]">
         {[
-          { label: "Completados", value: String(totals.completedTotal) },
-          { label: "Interrumpidos", value: String(totals.interruptedTotal) },
-          { label: "Valoración", value: stars(averageRating(totals)) ?? "—" },
+          { label: "Dedicado", value: shortDuration(totalMinutes) },
+          { label: "PoM completados", value: String(totalPoms) },
+          { label: "Valoración", value: stars(averageRating(totals, filterId ?? undefined)) ?? "—" },
         ].map((s) => (
           <div key={s.label} className="flex flex-col gap-1">
             <span className="font-display text-4xl font-bold leading-none">{s.value}</span>
@@ -165,21 +187,78 @@ async function Progress({ searchParams }: { searchParams: Promise<Params> }) {
         ))}
       </div>
 
-      {/* PER-100: PoM por sector */}
+      {/* PER-160: tiempo por foco en el rango, contra su meta. Tocar uno filtra. */}
+      <section className={`${card} animate-fade-up [animation-delay:90ms]`}>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-display text-3xl font-bold leading-none">Tiempo por foco</h2>
+          {filterId && (
+            <Link href={`/avance?${baseQS}`} scroll={false} className="text-sm font-bold text-primary">
+              Ver todos
+            </Link>
+          )}
+        </div>
+        {byFoco.length === 0 ? (
+          <p className="text-sm text-muted">Todavía no hay tiempo dedicado en este rango.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {byFoco.map(({ foco, minutes, pomCount }) => {
+              const goal = foco.daily_goal_minutes ? foco.daily_goal_minutes * nDays : null;
+              const on = filterId === foco.id;
+              return (
+                <li key={foco.id}>
+                  <Link
+                    href={on ? `/avance?${baseQS}` : `/avance?${baseQS}&foco=${foco.id}`}
+                    scroll={false}
+                    aria-pressed={on}
+                    className={`press -mx-2 flex flex-col gap-1.5 rounded-xl px-2 py-1.5 ${on ? "bg-surface-2" : ""} ${
+                      filterId && !on ? "opacity-50" : ""
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <FocoSwatch foco={foco} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                        {foco.name}
+                        {foco.archived_at && <span className="font-semibold text-muted"> (archivado)</span>}
+                      </span>
+                      <span className="font-display text-2xl font-bold leading-none tabular-nums">{shortDuration(minutes)}</span>
+                    </span>
+                    <span className="h-2 overflow-hidden rounded-full bg-surface-2">
+                      <span
+                        className={`block h-full rounded-full ${FOCO_TEX[foco.color]}`}
+                        style={{ width: `${(minutes / maxFoco) * 100}%` }}
+                      />
+                    </span>
+                    <span className="text-[11px] font-semibold text-muted">
+                      {pomCount} PoM
+                      {goal ? ` · ${Math.round((minutes / goal) * 100)}% de la meta (${formatGoal(foco.daily_goal_minutes!)} por día)` : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* PER-100 / PER-160: tiempo dedicado por período, apilado por foco */}
       <section className={`${card} animate-fade-up [animation-delay:120ms]`}>
         <div className="flex flex-col gap-2">
-          <h2 className="font-display text-3xl font-bold leading-none">PoM completados{unit}</h2>
+          <h2 className="font-display text-3xl font-bold leading-none">Tiempo dedicado{unit}</h2>
           <FocoLegend focos={shown} />
         </div>
         <PomBars
           focos={shown}
-          rows={periods.map((p) => ({
-            key: p.key,
-            label: periodLabel(p, g),
-            completed: p.completed,
-            total: p.completedTotal,
-            extra: stars(averageRating(p)),
-          }))}
+          format={(m) => (m ? shortDuration(m) : "0")}
+          rows={periods.map((p) => {
+            const minutes = only(p.completedMinutes);
+            return {
+              key: p.key,
+              label: periodLabel(p, g),
+              completed: minutes,
+              total: Object.values(minutes).reduce((a, v) => a + v, 0),
+              extra: stars(averageRating(p, filterId ?? undefined)),
+            };
+          })}
         />
       </section>
 

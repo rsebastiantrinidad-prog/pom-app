@@ -1,14 +1,14 @@
 import { CalendarClock, Target, Timer } from "lucide-react";
 
 /** Explicación breve de cómo funciona PoM, arriba de la configuración. */
-export function HowItWorks({ pomMinutes, restMinutes }: { pomMinutes: number; restMinutes: number }) {
+export function HowItWorks({ restMinutes }: { restMinutes: number }) {
   const items = [
     {
       icon: Timer,
       title: "Qué es un PoM",
       text: (
         <>
-          Un bloque de <b>{pomMinutes} minutos de foco</b> en una sola tarea, seguido de{" "}
+          Un bloque de foco en una sola tarea, de <b>15, 20, 30 o 40 minutos</b> (lo elegís al empezar), seguido de{" "}
           <b>{restMinutes} minutos de descanso</b>. Antes de empezar escribís qué vas a lograr; al terminar, lo valorás
           con estrellas. Solo cuenta si llegás al final sin interrumpirlo.
         </>

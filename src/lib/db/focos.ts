@@ -33,11 +33,14 @@ export async function saveFocos(focos: FocoInput[], now: Date): Promise<void> {
   );
 }
 
-/** Foco del último PoM iniciado (para preseleccionarlo). */
-export async function getLastFocoId(): Promise<string | null> {
+/** Foco y duración del último PoM iniciado (para preseleccionarlos, PER-156 y PER-158). */
+export async function getLastPomPrefs(): Promise<{ focoId: string | null; minutes: number | null }> {
   const db = await getDb();
   const row = await db
-    .prepare("SELECT sector FROM pom_sessions WHERE discarded_at IS NULL ORDER BY started_at DESC LIMIT 1")
-    .first<{ sector: string }>();
-  return row?.sector ?? null;
+    .prepare(
+      `SELECT sector, CAST(round((julianday(ends_at) - julianday(started_at)) * 1440) AS INTEGER) AS minutes
+       FROM pom_sessions WHERE discarded_at IS NULL ORDER BY started_at DESC LIMIT 1`,
+    )
+    .first<{ sector: string; minutes: number }>();
+  return { focoId: row?.sector ?? null, minutes: row?.minutes ?? null };
 }

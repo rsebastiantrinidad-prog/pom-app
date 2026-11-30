@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Moon, Smartphone, Sunrise } from "lucide-react";
 import { dismissSummaryAction } from "@/app/actions";
 import { averageRating, formatDuration, of, type DaySummary, type Foco, type PomDay } from "@/lib/pom";
-import { chartFocos } from "./charts";
+import { chartFocos, shortDuration } from "./charts";
 import { FocoSwatch } from "./foco-style";
 import { Sheet } from "./sheet";
 
@@ -47,8 +47,8 @@ export function MorningSummary({ today, summary, focos }: { today: PomDay; summa
     >
       <div className="grid grid-cols-3 gap-2 text-center">
         {[
-          { label: "Completados", value: String(s.completedTotal) },
-          { label: "Interrumpidos", value: String(s.interruptedTotal) },
+          { label: "Dedicado", value: shortDuration(s.completedMinutesTotal) },
+          { label: s.completedTotal === 1 ? "PoM" : "PoM completados", value: String(s.completedTotal) },
           { label: "Valoración", value: stars(averageRating(s)) },
         ].map((x) => (
           <div key={x.label} className="flex flex-col gap-1 rounded-2xl bg-surface-2 py-3">

@@ -1,5 +1,5 @@
 import { addPomDays, type PomDay } from "./day";
-import { getPomStatus } from "./session";
+import { getPomStatus, pomLengthMinutes } from "./session";
 import { sleepMinutes } from "./sleep";
 import { weekStart } from "./summary";
 import { activeFocos, type Foco } from "./focos";
@@ -11,7 +11,14 @@ import type { PomSession, Sector, SleepSession } from "./types";
  * XP y la racha tiene comodines para que un día libre no la corte.
  */
 
+/** XP de un PoM de 40 minutos; los más cortos suman en proporción (PER-159). */
 export const XP_PER_POM = 10;
+const REFERENCE_MINUTES = 40;
+
+/** XP de un bloque según su duración: 40 min → 10, 30 → 8, 20 → 5, 15 → 4. */
+export function xpForMinutes(minutes: number): number {
+  return Math.round((minutes * XP_PER_POM) / REFERENCE_MINUTES);
+}
 /** Bonus por cada anillo de foco cerrado en un día. */
 export const XP_PER_RING = 20;
 /** Días sin PoM por semana (lunes a domingo) que no cortan la racha. */
@@ -95,6 +102,7 @@ export function computeGame(input: {
   const byDay = new Map<PomDay, Record<Sector, number>>();
   const ordered = [...poms].sort((a, b) => a.started_at.localeCompare(b.started_at));
   let total = 0;
+  let pomXp = 0;
   let fiveStars = 0;
   let cleanRun = 0;
   let bestCleanRun = 0;
@@ -103,7 +111,8 @@ export function computeGame(input: {
     if (status === "completed") {
       total++;
       const d = byDay.get(p.pom_day) ?? {};
-      const minutes = Math.round((new Date(p.ends_at).getTime() - new Date(p.started_at).getTime()) / 60_000);
+      const minutes = pomLengthMinutes(p);
+      pomXp += xpForMinutes(minutes);
       d[p.sector] = (d[p.sector] ?? 0) + minutes;
       byDay.set(p.pom_day, d);
       if (p.rating === 5) fiveStars++;
@@ -127,7 +136,7 @@ export function computeGame(input: {
     if (goals.length && closed === goals.length) fullDays++;
   }
 
-  const level = levelFromXp(total * XP_PER_POM + ringsClosed * XP_PER_RING);
+  const level = levelFromXp(pomXp + ringsClosed * XP_PER_RING);
   const streak = computeStreak(new Set(byDay.keys()), today);
 
   // Noches de al menos 7 h (por día PoM).

@@ -26,7 +26,7 @@ async function Editor() {
         <ThemePicker initial={isTheme(theme) ? theme : "system"} />
       </section>
       <PushSettings publicKey={publicKey} />
-      <HowItWorks pomMinutes={settings.pom_minutes} restMinutes={settings.rest_minutes} />
+      <HowItWorks restMinutes={settings.rest_minutes} />
       <ScheduleEditor initial={settings.schedule} initialShowHints={settings.show_focus_hints} focos={focos} />
       <PhoneAppsEditor initial={settings.phone_apps} />
     </>

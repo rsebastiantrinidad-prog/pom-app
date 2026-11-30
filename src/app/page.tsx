@@ -1,9 +1,19 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { activeFocos, addPomDays, focoById, getPomDay, getPomStatus, getSlotProgress, needsRating } from "@/lib/pom";
+import {
+  activeFocos,
+  addPomDays,
+  focoById,
+  getPomDay,
+  getPomStatus,
+  getSlotProgress,
+  isPomDuration,
+  needsRating,
+  pomLengthMinutes,
+} from "@/lib/pom";
 import { getSettings } from "@/lib/db";
-import { getLastFocoId, listFocos } from "@/lib/db/focos";
+import { getLastPomPrefs, listFocos } from "@/lib/db/focos";
 import { getGameStats } from "@/lib/db/game";
 import { getRunningPom, listPomsForDay } from "@/lib/db/poms";
 import { getOpenSleep } from "@/lib/db/sleep";
@@ -29,21 +39,20 @@ async function Focus() {
   const today = getPomDay(now, settings.day_start_hour);
   // Resumen matinal (PER-99): hasta que se cierre en el día PoM de hoy.
   const showSummary = (await cookies()).get(SUMMARY_SEEN_COOKIE)?.value !== today;
-  const [running, poms, openSleep, summary, focos, lastFocoId] = await Promise.all([
+  const [running, poms, openSleep, summary, focos, prefs] = await Promise.all([
     getRunningPom(now),
     listPomsForDay(today),
     getOpenSleep(),
     showSummary ? getDaySummary(addPomDays(today, -1), now) : null,
     listFocos(),
-    getLastFocoId(),
+    getLastPomPrefs(),
   ]);
 
   // Minutos completados hoy por foco (anillo de la meta diaria).
   const todayMinutes: Record<string, number> = {};
   for (const p of poms) {
     if (getPomStatus(p, now) !== "completed") continue;
-    const m = Math.round((new Date(p.ends_at).getTime() - new Date(p.started_at).getTime()) / 60_000);
-    todayMinutes[p.sector] = (todayMinutes[p.sector] ?? 0) + m;
+    todayMinutes[p.sector] = (todayMinutes[p.sector] ?? 0) + pomLengthMinutes(p);
   }
 
   const last = poms.at(-1);
@@ -69,7 +78,7 @@ async function Focus() {
       ) : (
         <StartForm
           focos={activeFocos(focos)}
-          lastFocoId={lastFocoId}
+          lastFocoId={prefs.focoId}
           todayMinutes={todayMinutes}
           schedule={settings.schedule}
           todaysPoms={poms.map(({ sector, started_at, ends_at, discarded_at, interrupted_at }) => ({
@@ -81,7 +90,7 @@ async function Focus() {
           }))}
           showHints={settings.show_focus_hints}
           serverNow={now.getTime()}
-          pomMinutes={settings.pom_minutes}
+          defaultMinutes={isPomDuration(prefs.minutes) ? prefs.minutes : 40}
         />
       )}
       {toRate && game ? (

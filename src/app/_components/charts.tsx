@@ -16,32 +16,43 @@ export interface PomRow {
   extra?: string | null;
 }
 
-/** Barras apiladas de PoM completados por foco (en el orden de `focos`). */
-export function PomBars({ rows, focos }: { rows: PomRow[]; focos: Foco[] }) {
+/**
+ * Barras apiladas por foco (en el orden de `focos`). Por defecto cuenta PoM; con
+ * `format` muestra otra magnitud, por ejemplo minutos dedicados (PER-160).
+ */
+export function PomBars({
+  rows,
+  focos,
+  format = String,
+}: {
+  rows: PomRow[];
+  focos: Foco[];
+  format?: (n: number) => string;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.total));
   return (
     <ol className="flex flex-col gap-3">
       {rows.map((r) => {
         const parts = focos.filter((f) => of(r.completed, f.id) > 0);
-        const desc = parts.map((f) => `${of(r.completed, f.id)} ${f.name}`).join(" · ");
+        const desc = parts.map((f) => `${format(of(r.completed, f.id))} ${f.name}`).join(" · ");
         return (
-          <li key={r.key} className="grid grid-cols-[3.75rem_1fr_2rem] items-center gap-x-2 gap-y-1">
+          <li key={r.key} className="grid grid-cols-[3.75rem_1fr_auto] items-center gap-x-2 gap-y-1">
             <span className="text-sm font-bold capitalize leading-tight">{r.label}</span>
             <div
               className="flex h-5 gap-[2px] overflow-hidden rounded-r-[4px] bg-tint"
               role="img"
-              aria-label={`${r.label}: ${r.total} PoM${desc ? ` (${desc})` : ""}`}
+              aria-label={`${r.label}: ${format(r.total)}${desc ? ` (${desc})` : ""}`}
             >
               {parts.map((f) => (
                 <span
                   key={f.id}
-                  title={`${f.name}: ${of(r.completed, f.id)}`}
+                  title={`${f.name}: ${format(of(r.completed, f.id))}`}
                   className={`h-full last:rounded-r-[4px] ${FOCO_TEX[f.color]}`}
                   style={{ width: `${(of(r.completed, f.id) / max) * 100}%` }}
                 />
               ))}
             </div>
-            <span className="text-right font-display text-2xl font-bold leading-none tabular-nums">{r.total}</span>
+            <span className="min-w-8 text-right font-display text-2xl font-bold leading-none tabular-nums">{format(r.total)}</span>
             {(desc || r.extra) && (
               <span className="col-start-2 col-end-4 -mt-0.5 text-[11px] font-semibold text-muted">
                 {desc}

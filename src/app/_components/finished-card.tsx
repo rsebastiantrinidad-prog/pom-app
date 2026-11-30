@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PartyPopper, Sparkles } from "lucide-react";
-import { XP_PER_POM, type Foco, type Level, type PomSession } from "@/lib/pom";
+import { pomLengthMinutes, xpForMinutes, type Foco, type Level, type PomSession } from "@/lib/pom";
 import { RatingForm } from "./rating";
 import { FocoTag } from "./foco-style";
 import { Sheet } from "./sheet";
@@ -31,7 +31,7 @@ export function FinishedCard({ pom, level, foco }: { pom: PomSession; level: Lev
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-sm font-bold">
-            +{XP_PER_POM} XP · Nivel {level.level}
+            +{xpForMinutes(pomLengthMinutes(pom))} XP · Nivel {level.level}
           </p>
           <div className="h-1.5 overflow-hidden rounded-full bg-line">
             <div className="h-full rounded-full bg-gradient-to-r from-[var(--dbp-teal)] to-[var(--dbp-violet)]" style={{ width: `${pct}%` }} />

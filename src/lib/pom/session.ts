@@ -53,3 +53,13 @@ export function formatCountdown(remainingMs: number): string {
   const sec = total % 60;
   return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
+
+/** Duraciones posibles de un PoM, en minutos (PER-158). */
+export const POM_DURATIONS = [15, 20, 30, 40] as const;
+export type PomDuration = (typeof POM_DURATIONS)[number];
+export const isPomDuration = (v: unknown): v is PomDuration => POM_DURATIONS.includes(v as PomDuration);
+
+/** Duración planificada de un bloque (de inicio a fin), en minutos. */
+export function pomLengthMinutes(s: Pick<PomSession, "started_at" | "ends_at">): number {
+  return Math.round((ms(s.ends_at) - ms(s.started_at)) / 60_000);
+}

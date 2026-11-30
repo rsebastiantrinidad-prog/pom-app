@@ -4,7 +4,16 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { startPomAction } from "@/app/actions";
-import { formatGoal, getSlotProgress, type Foco, type PomSession, type ScheduleSlot, type Sector } from "@/lib/pom";
+import {
+  formatGoal,
+  getSlotProgress,
+  POM_DURATIONS,
+  type Foco,
+  type PomDuration,
+  type PomSession,
+  type ScheduleSlot,
+  type Sector,
+} from "@/lib/pom";
 import { unlockAudio } from "./alarm";
 import { FOCO_VAR } from "./foco-style";
 
@@ -27,7 +36,7 @@ export function StartForm({
   todaysPoms,
   showHints,
   serverNow,
-  pomMinutes,
+  defaultMinutes,
 }: {
   /** Focos activos, en orden. */
   focos: Foco[];
@@ -38,8 +47,10 @@ export function StartForm({
   todaysPoms: PomLite[];
   showHints: boolean;
   serverNow: number;
-  pomMinutes: number;
+  /** Duración preseleccionada: la del último PoM (PER-158). */
+  defaultMinutes: PomDuration;
 }) {
+  const [pomMinutes, setPomMinutes] = useState<PomDuration>(defaultMinutes);
   const [now, setNow] = useState(serverNow);
   const progress = getSlotProgress(schedule, todaysPoms, new Date(now), showHints);
   const isActive = (id: Sector | null | undefined): id is Sector => !!id && focos.some((f) => f.id === id);
@@ -75,7 +86,7 @@ export function StartForm({
         unlockAudio();
         setError(null);
         startTransition(async () => {
-          const res = await startPomAction(objective, sector);
+          const res = await startPomAction(objective, sector, pomMinutes);
           if (res.ok) {
             setObjective("");
             setPicked(null);
@@ -160,6 +171,27 @@ export function StartForm({
             Creá tu primer foco para empezar
           </Link>
         )}
+
+        {/* Duración del bloque (PER-158) */}
+        <div role="radiogroup" aria-label="Duración" className="grid grid-cols-4 gap-1 rounded-2xl bg-surface-2 p-1">
+          {POM_DURATIONS.map((m) => {
+            const on = pomMinutes === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setPomMinutes(m)}
+                className={`press rounded-xl py-2 text-sm font-bold tabular-nums ${
+                  on ? "bg-surface text-foreground shadow-sm" : "text-muted"
+                }`}
+              >
+                {m} min
+              </button>
+            );
+          })}
+        </div>
 
         <label className="sr-only" htmlFor="objective">
           Objetivo del bloque

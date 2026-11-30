@@ -1,5 +1,5 @@
 import { addPomDays, type PomDay } from "./day";
-import { getPomStatus } from "./session";
+import { getPomStatus, getWorkedMinutes, pomLengthMinutes } from "./session";
 import { sleepMinutes } from "./sleep";
 import { type PhoneUsage, type PomSession, type Sector, type SleepSession } from "./types";
 
@@ -42,6 +42,9 @@ export interface DaySummary {
   completedMinutesTotal: number;
   interrupted: PerSector<number>;
   interruptedTotal: number;
+  /** Minutos trabajados en PoM interrumpidos (no cuentan como dedicados). */
+  interruptedMinutes: PerSector<number>;
+  interruptedMinutesTotal: number;
   /** Suma y cantidad de valoraciones, para poder promediar al agrupar. */
   ratingSum: PerSector<number>;
   ratedCount: PerSector<number>;
@@ -55,9 +58,7 @@ export interface DaySummary {
 
 const sum = (r: PerSector<number>) => Object.values(r).reduce((a, v) => a + v, 0);
 
-/** Minutos de un PoM completo (de inicio a fin). */
-const pomMinutes = (p: Pick<PomSession, "started_at" | "ends_at">) =>
-  Math.round((new Date(p.ends_at).getTime() - new Date(p.started_at).getTime()) / 60_000);
+
 
 /** Promedio de valoración total del día (o de un grupo), null si no hay ninguna. */
 export function averageRating(s: Pick<DaySummary, "ratingSum" | "ratedCount">, sector?: Sector): number | null {
@@ -85,6 +86,8 @@ export function summarizeDay(
     completedMinutesTotal: 0,
     interrupted: {},
     interruptedTotal: 0,
+    interruptedMinutes: {},
+    interruptedMinutesTotal: 0,
     ratingSum: {},
     ratedCount: {},
     sleepMinutes: null,
@@ -98,13 +101,14 @@ export function summarizeDay(
     const status = getPomStatus(p, now);
     if (status === "completed") {
       bump(out.completed, p.sector);
-      bump(out.completedMinutes, p.sector, pomMinutes(p));
+      bump(out.completedMinutes, p.sector, pomLengthMinutes(p));
       if (p.rating != null) {
         bump(out.ratingSum, p.sector, p.rating);
         bump(out.ratedCount, p.sector);
       }
     } else if (status === "interrupted") {
       bump(out.interrupted, p.sector);
+      bump(out.interruptedMinutes, p.sector, getWorkedMinutes(p, now));
       out.interruptions.push({
         id: p.id,
         pom_day: p.pom_day,
@@ -117,6 +121,7 @@ export function summarizeDay(
   }
   out.completedTotal = sum(out.completed);
   out.completedMinutesTotal = sum(out.completedMinutes);
+  out.interruptedMinutesTotal = sum(out.interruptedMinutes);
   out.interruptedTotal = sum(out.interrupted);
 
   const daySleeps = sleeps.filter((s) => s.pom_day === day);
@@ -153,6 +158,8 @@ export interface PeriodSummary {
   completedMinutesTotal: number;
   interrupted: PerSector<number>;
   interruptedTotal: number;
+  interruptedMinutes: PerSector<number>;
+  interruptedMinutesTotal: number;
   ratingSum: PerSector<number>;
   ratedCount: PerSector<number>;
   /** Sueño promedio por noche, contando solo los días con dato. Null si ninguno tiene. */
@@ -199,6 +206,7 @@ export function combineSummaries(list: DaySummary[]): PeriodSummary {
   const completed = add((d) => d.completed);
   const completedMinutes = add((d) => d.completedMinutes);
   const interrupted = add((d) => d.interrupted);
+  const interruptedMinutes = add((d) => d.interruptedMinutes);
   const withSleep = list.filter((d) => d.sleepMinutes != null);
   const withPhone = list.filter((d) => d.phoneTotal != null);
   return {
@@ -212,6 +220,8 @@ export function combineSummaries(list: DaySummary[]): PeriodSummary {
     completedMinutesTotal: sum(completedMinutes),
     interrupted,
     interruptedTotal: sum(interrupted),
+    interruptedMinutes,
+    interruptedMinutesTotal: sum(interruptedMinutes),
     ratingSum: add((d) => d.ratingSum),
     ratedCount: add((d) => d.ratedCount),
     sleepAvg: withSleep.length
