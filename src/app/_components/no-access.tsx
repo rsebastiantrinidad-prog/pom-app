@@ -29,6 +29,9 @@ export function NoAccess({ email }: { email: string | null }) {
       >
         <LogOut className="size-4" /> Entrar con otra cuenta
       </a>
+      <a href="/bienvenida.html" className="text-sm font-semibold text-muted underline">
+        Qué es PoM
+      </a>
       <BrandLogo className="mt-6 h-7 w-auto opacity-70" />
     </main>
   );
