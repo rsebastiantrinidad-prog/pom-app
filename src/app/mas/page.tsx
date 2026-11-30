@@ -54,6 +54,9 @@ export default async function MasPage() {
           </a>
         </li>
       </ul>
+      <a href="/privacidad.html" className="-mt-2 text-center text-xs font-semibold text-muted underline">
+        Política de privacidad
+      </a>
       {/* Cuenta: con qué mail entraste y cómo cambiar de cuenta. */}
       {session.status === "ok" && (
         <div className="card flex items-center gap-3 px-4 py-3">

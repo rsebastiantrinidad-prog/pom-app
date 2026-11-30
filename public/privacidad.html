@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad · PoM</title>
+<meta name="description" content="Qué datos usa PoM, para qué y cómo se protegen.">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaff; --surface: #ffffff; --fg: #16131f; --muted: #5e5b68; --line: #e7e4f3;
+    --primary: #661eda; --accent: #11817b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --bg: #0b0a10; --surface: #15131d; --fg: #f5f4fa; --muted: #a3a1ad; --line: #2a2638; --primary: #9163ea; --accent: #80ddd6; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+  header img { height: 40px; width: auto; }
+  header span { font-weight: 800; font-size: 1.6rem; letter-spacing: -0.02em; }
+  h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 4px; }
+  .fecha { color: var(--muted); margin: 0 0 24px; font-size: .9rem; }
+  h2 { font-size: 1.15rem; margin: 28px 0 8px; color: var(--primary); }
+  p, li { color: var(--fg); }
+  ul { padding-left: 1.2rem; }
+  li { margin: 4px 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px; }
+  .muted { color: var(--muted); }
+  footer { margin-top: 40px; display: flex; justify-content: center; opacity: .75; }
+  footer img { height: 26px; }
+  .dark-only { display: none; }
+  @media (prefers-color-scheme: dark) { .light-only { display: none; } .dark-only { display: inline; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="light-only" src="/brand/dbp-isotipo.svg" alt="Driven by People">
+    <img class="dark-only" src="/brand/dbp-isotipo-blanco.svg" alt="Driven by People">
+    <span>PoM</span>
+  </header>
+
+  <h1>Política de privacidad</h1>
+  <p class="fecha">Última actualización: 30 de noviembre de 2026</p>
+
+  <div class="card">
+    <p><b>En pocas palabras:</b> PoM usa tu cuenta de Google solo para saber quién sos y mostrarte <b>tus propios datos</b>. No vendemos ni compartimos tu información, y nadie más ve lo que cargás.</p>
+  </div>
+
+  <h2>Qué es PoM</h2>
+  <p>PoM es una app de Driven By People para organizar el día en bloques de foco (PoM), registrar el sueño y el uso del móvil, y ver el avance. Se usa solo por invitación.</p>
+
+  <h2>Qué datos usamos</h2>
+  <ul>
+    <li><b>De tu cuenta de Google:</b> tu dirección de correo electrónico, para identificarte y comprobar que tenés una invitación. No accedemos a tus mails, contactos, archivos ni a ningún otro dato de Google.</li>
+    <li><b>Lo que cargás en PoM:</b> tus focos, los bloques que iniciás (objetivo, duración, valoración y observaciones), tus registros de sueño y el tiempo de uso del móvil que anotás.</li>
+    <li><b>Avisos:</b> si activás las notificaciones, guardamos la dirección técnica que tu navegador nos da para enviarte el aviso de fin de bloque.</li>
+    <li><b>Preferencias:</b> por ejemplo, el tema claro u oscuro, guardado en tu dispositivo.</li>
+  </ul>
+
+  <h2>Para qué los usamos</h2>
+  <ul>
+    <li>Para mostrarte tu información, tus resúmenes y tu avance.</li>
+    <li>Para avisarte cuando termina un bloque, si lo activaste.</li>
+    <li>Para que solo las personas invitadas puedan entrar.</li>
+  </ul>
+  <p>No usamos tus datos para publicidad, no los vendemos y no los compartimos con terceros. Cada persona ve únicamente sus propios datos; ni siquiera quien administra las invitaciones puede ver los de otra persona desde la app.</p>
+
+  <h2>Datos de Google</h2>
+  <p>El uso de la información recibida de las APIs de Google se ajusta a la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de uso limitado. Solo usamos tu correo para identificarte en PoM.</p>
+
+  <h2>Dónde se guardan y cómo se protegen</h2>
+  <p>Los datos se guardan en servicios de Cloudflare (base de datos D1). El acceso está protegido por Cloudflare Access y el inicio de sesión con Google; la conexión siempre es cifrada (HTTPS).</p>
+
+  <h2>Cuánto tiempo y tus derechos</h2>
+  <ul>
+    <li>Tus datos se conservan mientras uses PoM, para que no pierdas tu historial.</li>
+    <li>Podés descargar todos tus datos cuando quieras, desde <b>Más → Descargar mis datos</b>.</li>
+    <li>Podés pedir que se corrija o se elimine tu información, o que se te quite el acceso, escribiendo al contacto de abajo.</li>
+  </ul>
+
+  <h2>Contacto</h2>
+  <p>Para cualquier consulta sobre tus datos, escribí al <b>correo de asistencia</b> que figura en la pantalla de inicio de sesión de Google de PoM, o a la persona que te invitó.</p>
+
+  <p class="muted">Si cambiamos esta política, vamos a actualizar la fecha de arriba.</p>
+
+  <footer>
+    <img class="light-only" src="/brand/dbp-logo-horizontal.svg" alt="Driven by People">
+    <img class="dark-only" src="/brand/dbp-logo-horizontal-blanco.svg" alt="Driven by People">
+  </footer>
+</main>
+</body>
+</html>
