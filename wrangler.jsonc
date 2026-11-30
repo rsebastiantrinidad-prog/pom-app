@@ -15,7 +15,10 @@
   // Archivos estáticos (JS, CSS, íconos) servidos directo por Cloudflare
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Servir los .html tal cual (sin redirigir a la ruta sin extensión): así
+    // /privacidad.html coincide con la regla pública de Cloudflare Access.
+    "html_handling": "none"
   },
   // Base de datos D1 (SQLite). En el código se accede como env.DB
   "d1_databases": [
