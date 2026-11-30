@@ -4,7 +4,8 @@ import { sendPush } from "../lib/push/webpush";
 /**
  * Alarma de fin de bloque (PER-106). Una sola instancia ("main"): guarda la
  * próxima hora de fin y, al llegar, avisa por push de los bloques que
- * terminaron de verdad (no descartados ni interrumpidos). Funciona con el
+ * terminaron de verdad (no descartados ni interrumpidos), solo a los
+ * dispositivos de la persona dueña de cada bloque (PER-81). Funciona con el
  * celular bloqueado porque corre en Cloudflare, no en el navegador.
  */
 
@@ -25,9 +26,9 @@ export class PomAlarm extends DurableObject<AlarmEnv> {
     if (current == null || atMs < current) await this.ctx.storage.setAlarm(atMs);
   }
 
-  /** Envía un aviso de prueba ya mismo a todas las suscripciones. */
-  async test(): Promise<{ sent: number; failed: number }> {
-    return notifyAll(this.env);
+  /** Envía un aviso de prueba ya mismo a los dispositivos de una persona. */
+  async test(userId: string): Promise<{ sent: number; failed: number }> {
+    return notifyUser(this.env, userId);
   }
 
   async alarm(): Promise<void> {
@@ -36,23 +37,23 @@ export class PomAlarm extends DurableObject<AlarmEnv> {
     const db = this.env.DB;
     const { results: due } = await db
       .prepare(
-        `SELECT id FROM pom_sessions
+        `SELECT id, user_id FROM pom_sessions
          WHERE notified_at IS NULL AND discarded_at IS NULL AND interrupted_at IS NULL
            AND ends_at <= ? AND ends_at > ?`,
       )
       .bind(iso, new Date(now.getTime() - DUE_WINDOW_MS).toISOString())
-      .all<{ id: string }>();
+      .all<{ id: string; user_id: string }>();
 
-    let claimed = 0;
-    for (const { id } of due) {
+    const users = new Set<string>();
+    for (const { id, user_id } of due) {
       // Marca primero: si la alarma se reintenta, no se avisa dos veces.
       const { meta } = await db
         .prepare("UPDATE pom_sessions SET notified_at = ? WHERE id = ? AND notified_at IS NULL")
         .bind(iso, id)
         .run();
-      claimed += meta.changes;
+      if (meta.changes) users.add(user_id);
     }
-    if (claimed) await notifyAll(this.env);
+    for (const userId of users) await notifyUser(this.env, userId);
 
     // Próximo bloque en curso, si lo hay (por ejemplo, si se programaron varios).
     const next = await db
@@ -66,10 +67,12 @@ export class PomAlarm extends DurableObject<AlarmEnv> {
   }
 }
 
-async function notifyAll(env: AlarmEnv): Promise<{ sent: number; failed: number }> {
+async function notifyUser(env: AlarmEnv, userId: string): Promise<{ sent: number; failed: number }> {
   const { results: subs } = await env.DB.prepare(
-    "SELECT id, endpoint FROM push_subscriptions WHERE disabled_at IS NULL",
-  ).all<{ id: string; endpoint: string }>();
+    "SELECT id, endpoint FROM push_subscriptions WHERE user_id = ? AND disabled_at IS NULL",
+  )
+    .bind(userId)
+    .all<{ id: string; endpoint: string }>();
   const vapid = {
     publicKey: env.VAPID_PUBLIC_KEY,
     privateJwk: JSON.parse(env.VAPID_PRIVATE_JWK) as JsonWebKey,

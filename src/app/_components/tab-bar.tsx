@@ -12,7 +12,7 @@ const TABS = [
     href: "/mas",
     label: "Más",
     icon: Ellipsis,
-    match: (p: string) => ["/mas", "/movil", "/ajustes", "/focos"].some((r) => p.startsWith(r)),
+    match: (p: string) => ["/mas", "/movil", "/ajustes", "/focos", "/invitaciones"].some((r) => p.startsWith(r)),
   },
 ];
 

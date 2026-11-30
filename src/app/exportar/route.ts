@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { zipFiles } from "@/lib/backup";
 import { exportTablesCsv } from "@/lib/db/backup";
+import { getSession } from "@/lib/db/users";
 import { getPomDay } from "@/lib/pom";
 
 /**
@@ -9,6 +10,7 @@ import { getPomDay } from "@/lib/pom";
  */
 export async function GET() {
   await connection(); // siempre los datos del momento, nunca una versión pregenerada
+  if ((await getSession()).status !== "ok") return new Response("Sin acceso", { status: 403 });
   const tables = await exportTablesCsv();
   const enc = new TextEncoder();
   const zip = zipFiles(tables.map((t) => ({ name: t.name, data: enc.encode(t.csv) })));

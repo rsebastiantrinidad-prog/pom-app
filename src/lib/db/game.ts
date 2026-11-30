@@ -2,16 +2,20 @@ import "server-only";
 import { computeGame, getPomDay, type AppSettings, type GameStats, type PomSession, type SleepSession } from "@/lib/pom";
 import { listFocos } from "./focos";
 import { getDb } from "./index";
+import { requireUserId } from "./users";
 
 /** Gamificación calculada sobre todo el historial (son pocas filas por día). */
 export async function getGameStats(settings: AppSettings, now: Date): Promise<GameStats> {
-  const db = await getDb();
+  const [db, uid] = await Promise.all([getDb(), requireUserId()]);
   const focosP = listFocos();
   const [poms, sleeps] = await db.batch([
-    db.prepare(
-      "SELECT sector, pom_day, started_at, ends_at, discarded_at, interrupted_at, rating FROM pom_sessions WHERE discarded_at IS NULL",
-    ),
-    db.prepare("SELECT pom_day, started_at, ended_at FROM sleep_sessions WHERE ended_at IS NOT NULL"),
+    db
+      .prepare(
+        `SELECT sector, pom_day, started_at, ends_at, discarded_at, interrupted_at, rating
+         FROM pom_sessions WHERE user_id = ? AND discarded_at IS NULL`,
+      )
+      .bind(uid),
+    db.prepare("SELECT pom_day, started_at, ended_at FROM sleep_sessions WHERE user_id = ? AND ended_at IS NOT NULL").bind(uid),
   ]);
   return computeGame({
     poms: poms.results as Pick<PomSession, "sector" | "pom_day" | "started_at" | "ends_at" | "discarded_at" | "interrupted_at" | "rating">[],

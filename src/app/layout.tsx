@@ -6,6 +6,8 @@ import "./globals.css";
 import { isTheme, THEME_BAR, THEME_COOKIE, type Theme } from "@/lib/theme";
 import { RegisterServiceWorker } from "./_components/pwa";
 import { TabBar } from "./_components/tab-bar";
+import { NoAccess } from "./_components/no-access";
+import { getSession } from "@/lib/db/users";
 
 export const metadata: Metadata = {
   title: "PoM",
@@ -34,7 +36,7 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const theme = await getTheme();
+  const [theme, session] = await Promise.all([getTheme(), getSession()]);
   return (
     <html lang="es" className="h-full antialiased" data-theme={theme === "system" ? undefined : theme}>
       <head>
@@ -42,8 +44,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
       </head>
       <body className="min-h-full flex flex-col">
-        {children}
-        <TabBar />
+        {session.status === "ok" ? (
+          <>
+            {children}
+            <TabBar />
+          </>
+        ) : (
+          <NoAccess email={session.email} />
+        )}
         <RegisterServiceWorker />
       </body>
     </html>

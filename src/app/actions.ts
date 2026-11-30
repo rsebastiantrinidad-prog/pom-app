@@ -9,6 +9,7 @@ import { listFocos, saveFocos } from "@/lib/db/focos";
 import { savePhoneApps, saveUsage } from "@/lib/db/phone";
 import { discardPom, getRunningPom, interruptPom, ratePom, startPom } from "@/lib/db/poms";
 import { disablePushSubscription, savePushSubscription, scheduleEndAlarm, sendTestPush } from "@/lib/db/push";
+import { inviteUser, setUserDisabled } from "@/lib/db/users";
 import { getOpenSleep, getSleep, listSleepNear, startSleep, updateSleep } from "@/lib/db/sleep";
 import {
   fromLocalInput,
@@ -289,6 +290,36 @@ export async function saveFocosAction(input: unknown): Promise<ActionResult> {
     await saveFocos(res.focos, new Date());
   } catch (e) {
     return fail(e, "No se pudieron guardar los focos.");
+  }
+  refresh();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Invitaciones (PER-165): solo el administrador.
+// ---------------------------------------------------------------------------
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function inviteUserAction(email: string): Promise<ActionResult> {
+  const clean = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!EMAIL_RE.test(clean) || clean.length > 254) return { ok: false, error: "Escribí un mail válido." };
+  try {
+    await inviteUser(clean);
+  } catch (e) {
+    return fail(e, "No se pudo invitar.");
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function setUserAccessAction(id: string, enabled: boolean): Promise<ActionResult> {
+  if (typeof id !== "string" || !id) return { ok: false, error: "Persona inválida." };
+  try {
+    const changed = await setUserDisabled(id, !enabled);
+    if (!changed) return { ok: false, error: "No se puede cambiar el acceso de esa persona." };
+  } catch (e) {
+    return fail(e, "No se pudo cambiar el acceso.");
   }
   refresh();
   return { ok: true };
